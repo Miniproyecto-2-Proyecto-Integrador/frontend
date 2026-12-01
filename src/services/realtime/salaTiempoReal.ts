@@ -15,6 +15,8 @@ export type EventosSala = {
   alParticipantes?: (participantes: Participante[], cambio?: CambioPresencia) => void
   // Mensaje de otra persona de esta sala. El propio llega en la confirmación de enviarMensaje.
   alMensaje?: (mensaje: Mensaje) => void
+  // US-12: entrega la MISMA conexión al audio y video (no se abre otro socket); null cuando la conexión se cierra.
+  alSocket?: (socket: SocketSala | null) => void
 }
 export type ConexionSala = { desconectar: () => void; enviarMensaje: (texto: string) => Promise<Mensaje> }
 const ESPERA_CONFIRMACION_MS = 10_000
@@ -23,6 +25,7 @@ type Respuesta = { ok: boolean; error?: string; data?: unknown }
 export type SocketSala = {
   connected: boolean
   on: (evento: string, manejador: (...argumentos: any[]) => void) => unknown // eslint-disable-line @typescript-eslint/no-explicit-any
+  off: (evento: string, manejador?: (...argumentos: any[]) => void) => unknown // eslint-disable-line @typescript-eslint/no-explicit-any
   emit: (evento: string, ...argumentos: unknown[]) => unknown
   disconnect: () => unknown
 }
@@ -48,6 +51,7 @@ export function conectarSala({ idSala, obtenerToken, eventos, url = import.meta.
     // Se pide un token vigente en cada conexión y reconexión.
     auth: entregar => { obtenerToken().then(token => entregar({ token }), () => entregar({ token: '' })) },
   })
+  eventos.alSocket?.(socket)
   const unir = () => socket.emit('sala:unir', id, (respuesta: Respuesta) => {
     if (!activa) return
     if (respuesta?.ok) {
@@ -109,6 +113,7 @@ export function conectarSala({ idSala, obtenerToken, eventos, url = import.meta.
       unido = false
       if (socket.connected) socket.emit('sala:salir', id)
       socket.disconnect()
+      eventos.alSocket?.(null)
     },
   }
 }
