@@ -1,6 +1,8 @@
 import { MessagesSquare, Phone, Settings } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { AvisosAv } from '../components/av/AvisosAv'
+import { ControlesAv } from '../components/av/ControlesAv'
 import { AnunciosSala } from '../components/chat/AnunciosSala'
 import { ChatSala } from '../components/chat/ChatSala'
 import { ListaParticipantes } from '../components/chat/ListaParticipantes'
@@ -10,6 +12,7 @@ import { Cargando, MensajeAviso, MensajeError } from '../components/common/Estad
 import { FondoSala } from '../components/layout/FondoSala'
 import { AdministrarSala } from '../components/salas/AdministrarSala'
 import { useAuth } from '../context/auth'
+import { useAudioVideo } from '../hooks/useAudioVideo'
 import { useHistorialChat } from '../hooks/useHistorialChat'
 import { useSala } from '../hooks/useSala'
 import { useSalaEnVivo } from '../hooks/useSalaEnVivo'
@@ -42,11 +45,13 @@ function SalaAbierta({ id }: { id: string | undefined }) {
     salio.current = true
     navegar('/dashboard', { replace: true, state: { avisoSala: { tipo: esAnfitrion ? 'eliminada-propia' : 'eliminada-por-anfitrion', nombre } } })
   }
-  const { estado: conexion, mensaje: mensajeConexion, participantes, mensajes, anuncios, enviarMensaje, incorporarMensajes } = useSalaEnVivo(sala?.id, {
+  const { estado: conexion, mensaje: mensajeConexion, participantes, mensajes, anuncios, socket, enviarMensaje, incorporarMensajes } = useSalaEnVivo(sala?.id, {
     alEliminarSala: volverAlPanelPorEliminacion,
     alActualizarNombre: nuevo => { if (sala) setCambio({ id: sala.id, nombre: nuevo }) },
   })
   const historial = useHistorialChat(sala?.id, conexion, incorporarMensajes)
+  // US-12: audio y video sobre la misma conexión de la sala.
+  const av = useAudioVideo({ socket, idSala: sala?.id, estado: conexion })
   const volverAMisSalas = <ButtonLink to="/dashboard" variante="secundario">Volver a mis salas</ButtonLink>
   if (cargando || error || !sala) {
     return <section className="mx-auto max-w-3xl px-4 py-10">
@@ -73,10 +78,12 @@ function SalaAbierta({ id }: { id: string | undefined }) {
       </div>
     </header>
     {conexion === 'sin-conexion' && <MensajeAviso>{mensajeConexion} Si te pierdes un cambio de la sala, recarga la página.</MensajeAviso>}
+    <AvisosAv vista={av.vista} aviso={av.aviso} capturando={av.capturando} onReintentar={av.reintentar} />
     <AnunciosSala anuncios={anuncios} />
     <div className={`grid min-h-0 flex-1 gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_26rem] ${chatAbierto ? 'max-lg:grid-rows-[auto_minmax(0,1fr)]' : 'max-lg:grid-rows-[minmax(0,1fr)]'}`}>
       <div className={`min-h-0 overflow-y-auto rounded-3xl border border-papel/15 bg-cafe-oscuro p-3 shadow-papel sm:p-4 ${chatAbierto ? 'max-lg:p-2' : ''}`}>
-        <ListaParticipantes participantes={participantes} estado={conexion} miNombre={perfil?.username} miAvatar={perfil?.avatar} compacto={chatAbierto} />
+        <ListaParticipantes participantes={participantes} estado={conexion} miNombre={perfil?.username} miAvatar={perfil?.avatar} compacto={chatAbierto}
+          av={{ vista: av.vista, flujoLocal: av.flujoLocal, silenciado: av.silenciado }} />
       </div>
       <div id="panel-chat" className={`zona-clara min-h-0 ${chatAbierto ? '' : 'max-lg:hidden'}`}>
         <ChatSala mensajes={mensajes} estado={conexion} enviar={enviarMensaje} historial={historial} />
@@ -86,6 +93,7 @@ function SalaAbierta({ id }: { id: string | undefined }) {
       <Button variante="secundario" className="min-w-0 flex-1 px-3 aria-expanded:bg-hoja-claro sm:flex-none sm:px-6 lg:hidden" aria-expanded={chatAbierto} aria-controls="panel-chat" onClick={() => setChatAbierto(abierto => !abierto)}>
         <MessagesSquare aria-hidden="true" size={20} className="shrink-0" /><span className="max-sm:sr-only">{chatAbierto ? 'Ocultar ' : 'Mostrar '}</span><span className="max-sm:first-letter:uppercase">chat</span>
       </Button>
+      <ControlesAv vista={av.vista} capturando={av.capturando} silenciado={av.silenciado} onUnirse={av.unirse} onSalir={av.salir} onAlternarSilencio={av.alternarSilencio} />
       {esAnfitrion && <details className="relative min-w-0 flex-1 sm:flex-none">
         <summary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-xl border-2 border-primario bg-papel px-3 py-2 text-base font-bold text-primario transition-[background-color] duration-200 hover:bg-hoja-claro motion-reduce:transition-none sm:inline-flex sm:w-auto sm:px-6 [&::-webkit-details-marker]:hidden">
           <Settings aria-hidden="true" size={18} className="shrink-0" />Administrar<span className="max-sm:sr-only"> sala</span>

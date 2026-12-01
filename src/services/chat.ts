@@ -26,6 +26,7 @@ export function esParticipante(valor: unknown): valor is Participante {
   if (!valor || typeof valor !== 'object') return false
   const p = valor as Record<string, unknown>
   return typeof p.nombre === 'string' && p.nombre !== '' && typeof p.esAnfitrion === 'boolean' && (p.avatar === undefined || typeof p.avatar === 'string')
+    && (p.participanteId === undefined || typeof p.participanteId === 'string')
 }
 
 export function esCambioPresencia(valor: unknown): valor is CambioPresencia {

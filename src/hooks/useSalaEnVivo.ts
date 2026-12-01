@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/auth'
 import { SIN_CONEXION_CHAT, fusionarMensajes, textoAnuncioMensaje, textoPresencia } from '../services/chat'
 import { conectarSala } from '../services/realtime/salaTiempoReal'
-import type { ConexionSala, EstadoConexion, EventosSala } from '../services/realtime/salaTiempoReal'
+import type { ConexionSala, EstadoConexion, EventosSala, SocketSala } from '../services/realtime/salaTiempoReal'
 import type { Mensaje, Participante } from '../types/chat'
 
 export type Anuncio = { clave: number; texto: string }
@@ -16,6 +16,8 @@ export function useSalaEnVivo(idSala: string | undefined, eventos: Pick<EventosS
   const [participantes, setParticipantes] = useState<Participante[]>([])
   const [mensajes, setMensajes] = useState<Mensaje[]>([])
   const [anuncios, setAnuncios] = useState<Anuncio[]>([])
+  // US-12: la conexión de la sala se comparte con el audio y video; no se crea otra.
+  const [socket, setSocket] = useState<SocketSala | null>(null)
   const manejadores = useRef(eventos)
   const miNombre = useRef(perfil?.username)
   const enlace = useRef<ConexionSala | null>(null)
@@ -36,6 +38,7 @@ export function useSalaEnVivo(idSala: string | undefined, eventos: Pick<EventosS
       obtenerToken: () => usuario.getIdToken(),
       eventos: {
         alEstado: (estado, mensaje) => setConexion({ estado, mensaje: mensaje ?? '' }),
+        alSocket: setSocket,
         alEliminarSala: () => manejadores.current.alEliminarSala?.(),
         alActualizarNombre: nombre => manejadores.current.alActualizarNombre?.(nombre),
         alParticipantes: (lista, cambio) => {
@@ -66,5 +69,5 @@ export function useSalaEnVivo(idSala: string | undefined, eventos: Pick<EventosS
   // US-11: el historial que entrega la API se une a los mensajes en vivo sin duplicar y sin anunciarse.
   const incorporarMensajes = useCallback((nuevos: Mensaje[]) => setMensajes(previos => fusionarMensajes(previos, nuevos)), [])
 
-  return { ...conexion, participantes, mensajes, anuncios, enviarMensaje, incorporarMensajes }
+  return { ...conexion, participantes, mensajes, anuncios, socket, enviarMensaje, incorporarMensajes }
 }
