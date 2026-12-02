@@ -35,6 +35,7 @@ function peerFalso(opciones) {
   const p = {
     opciones, destruido: false, senales: [],
     signal(d) { p.senales.push(d) }, destroy() { p.destruido = true },
+    reemplazos: [], fallaReemplazo: false, replaceTrack(a, n, f) { if (p.fallaReemplazo) throw new Error('ERR_TRACK_NOT_ADDED'); p.reemplazos.push([a, n, f]) },
     on(e, f) { m.set(e, f) }, emitir(e, ...a) { m.get(e)?.(...a) },
   }
   return p
@@ -281,4 +282,30 @@ test('si no se puede crear el peer (navegador sin WebRTC) se informa y se da de 
   t.ctrl.alSalaConfirmada(); t.ctrl.unirse(null, medios)
   t.socket.de('av:iniciar')[0].ack(ok({ conexionAvId: YO, estado: snap({ pares: [par(PAR1, OTRO, YO)] }), ice })); await espera(1)
   assert.equal(t.ultima().fase, 'error'); assert.equal(t.socket.de('av:detener').length, 1)
+})
+test('reemplazarPista cambia la pista en los pares sanos con el flujo de envío, sin emitir nada al servidor', async () => {
+  const flujo = { id: 'envio' }
+  const t = await conAlta({ pares: [par(PAR1, OTRO, YO), par(PAR2, TERCERO, YO)], flujo })
+  t.peers[1].emitir('error', new Error('x')) // par fallido: se omite
+  const antes = t.socket.emitidos.length
+  assert.equal(t.ctrl.reemplazarPista('vieja', 'nueva'), true)
+  assert.deepEqual(t.peers[0].reemplazos, [['vieja', 'nueva', flujo]]); assert.equal(t.peers[1].reemplazos.length, 0)
+  assert.equal(t.socket.emitidos.length, antes)
+})
+test('reemplazarPista avisa si algún par no pudo y si no hay flujo de envío', async () => {
+  const t = await conAlta(); t.peers[0].fallaReemplazo = true
+  assert.equal(t.ctrl.reemplazarPista('a', 'b'), false)
+  const sin = iniciar(); assert.equal(sin.ctrl.reemplazarPista('a', 'b'), false)
+})
+test('los medios que cambian mientras el alta estaba en vuelo se declaran al terminar', async () => {
+  const t = iniciar()
+  t.ctrl.alSalaConfirmada(); t.ctrl.unirse({ id: 'envio' }, { camara: 'inactivo', microfono: 'inactivo' })
+  t.ctrl.declararMedios({ camara: 'inactivo', microfono: 'activo' }) // sin alta todavía: solo se recuerda
+  assert.equal(t.socket.de('av:medios').length, 0)
+  t.socket.de('av:iniciar')[0].ack(ok({ conexionAvId: YO, estado: snap(), ice })); await espera(1)
+  assert.deepEqual(t.socket.de('av:medios')[0].datos, { salaId: SALA, conexionAvId: YO, medios: { camara: 'inactivo', microfono: 'activo' } })
+})
+test('si los medios no cambiaron durante el alta no se vuelven a declarar', async () => {
+  const t = await conAlta()
+  assert.equal(t.socket.de('av:medios').length, 0)
 })
