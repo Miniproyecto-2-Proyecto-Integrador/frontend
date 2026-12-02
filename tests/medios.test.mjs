@@ -1,61 +1,61 @@
 import './soporte/cargarFuentes.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-const { capturarMedios, textoProblemasMedios, detenerFlujo } = await import('../src/services/medios.ts')
+const { capturarDispositivo, crearPistasMarcador, textoProblemasMedios } = await import('../src/services/medios.ts')
 
 const pista = kind => ({ kind, detenida: false, stop() { this.detenida = true } })
 const flujo = (...pistas) => ({ getTracks: () => pistas, getAudioTracks: () => pistas.filter(p => p.kind === 'audio'), getVideoTracks: () => pistas.filter(p => p.kind === 'video') })
 const error = name => Object.assign(new Error(name), { name })
-const crearFlujo = pistas => flujo(...pistas)
-function dispositivos(respuestas) {
+const dispositivos = respuesta => {
   const llamadas = []
-  return { llamadas, getUserMedia: async restricciones => {
-    llamadas.push(restricciones)
-    const r = respuestas[llamadas.length - 1]
-    if (r instanceof Error) throw r
-    return r
-  } }
+  return { llamadas, getUserMedia: async restricciones => { llamadas.push(restricciones); if (respuesta instanceof Error) throw respuesta; return respuesta } }
 }
 
-test('con permiso se captura todo en una sola petición', async () => {
-  const f = flujo(pista('audio'), pista('video')); const d = dispositivos([f])
-  const r = await capturarMedios(d, crearFlujo)
-  assert.equal(r.flujo, f); assert.deepEqual(r.medios, { camara: 'activo', microfono: 'activo' }); assert.deepEqual(r.problemas, {})
-  assert.equal(d.llamadas.length, 1); assert.equal(d.llamadas[0].audio, true)
+test('la cámara se pide sola: solo video, sin tocar el micrófono', async () => {
+  const video = pista('video'); const d = dispositivos(flujo(video))
+  const r = await capturarDispositivo('camara', d)
+  assert.equal(r.pista, video)
+  assert.equal(d.llamadas.length, 1); assert.ok(d.llamadas[0].video); assert.equal(d.llamadas[0].audio, undefined)
 })
-test('permiso denegado: no se vuelve a preguntar y se explica cómo habilitarlo sin perder el chat', async () => {
-  const d = dispositivos([error('NotAllowedError')])
-  const r = await capturarMedios(d, crearFlujo)
-  assert.equal(r.flujo, null); assert.deepEqual(r.medios, { camara: 'no-disponible', microfono: 'no-disponible' })
-  assert.equal(d.llamadas.length, 1)
-  const texto = textoProblemasMedios(r.problemas)
-  assert.match(texto, /candado/); assert.match(texto, /Reintentar/); assert.match(texto, /chat/)
+test('el micrófono se pide solo: solo audio, sin tocar la cámara', async () => {
+  const audio = pista('audio'); const d = dispositivos(flujo(audio))
+  const r = await capturarDispositivo('microfono', d)
+  assert.equal(r.pista, audio)
+  assert.deepEqual(d.llamadas, [{ audio: true }])
 })
-test('sin cámara se captura solo el micrófono', async () => {
-  const audio = pista('audio')
-  const d = dispositivos([error('NotFoundError'), flujo(audio), error('NotFoundError')])
-  const r = await capturarMedios(d, crearFlujo)
-  assert.deepEqual(r.medios, { camara: 'no-disponible', microfono: 'activo' }); assert.deepEqual(r.problemas, { camara: 'sin-dispositivo' })
-  assert.deepEqual(r.flujo.getTracks(), [audio])
-})
-test('cámara ocupada y micrófono disponible', async () => {
-  const d = dispositivos([error('NotReadableError'), flujo(pista('audio')), error('NotReadableError')])
-  const r = await capturarMedios(d, crearFlujo)
-  assert.deepEqual(r.problemas, { camara: 'ocupado' }); assert.match(textoProblemasMedios(r.problemas), /otra aplicación/)
-})
-test('sin ningún dispositivo no hay flujo pero la sala sigue disponible', async () => {
-  const d = dispositivos([error('NotFoundError'), error('NotFoundError'), error('NotFoundError')])
-  const r = await capturarMedios(d, crearFlujo)
-  assert.equal(r.flujo, null); assert.deepEqual(r.medios, { camara: 'no-disponible', microfono: 'no-disponible' })
+test('cada error del navegador se traduce a un problema entendible', async () => {
+  const casos = { NotAllowedError: 'permiso', SecurityError: 'permiso', NotFoundError: 'sin-dispositivo', OverconstrainedError: 'sin-dispositivo', NotReadableError: 'ocupado', AbortError: 'ocupado', OtroError: 'error' }
+  for (const [nombre, problema] of Object.entries(casos)) {
+    assert.deepEqual(await capturarDispositivo('camara', dispositivos(error(nombre))), { problema }, nombre)
+  }
 })
 test('sin contexto seguro el navegador no ofrece dispositivos', async () => {
-  const r = await capturarMedios(undefined, crearFlujo)
-  assert.equal(r.flujo, null); assert.deepEqual(r.problemas, { camara: 'no-soportado', microfono: 'no-soportado' })
-  assert.match(textoProblemasMedios(r.problemas), /conexión segura/)
+  assert.deepEqual(await capturarDispositivo('microfono', undefined), { problema: 'no-soportado' })
+  assert.match(textoProblemasMedios({ microfono: 'no-soportado' }), /conexión segura/)
 })
-test('detenerFlujo apaga todas las pistas y tolera un flujo nulo', () => {
-  const a = pista('audio'); const v = pista('video')
-  detenerFlujo(flujo(a, v)); detenerFlujo(null)
-  assert.ok(a.detenida && v.detenida)
+test('un flujo sin la pista pedida se descarta y se apagan sus pistas', async () => {
+  const otra = pista('audio')
+  assert.deepEqual(await capturarDispositivo('camara', dispositivos(flujo(otra))), { problema: 'error' })
+  assert.ok(otra.detenida)
+})
+test('permiso denegado: se explica cómo habilitarlo y que la sala sigue disponible', () => {
+  const texto = textoProblemasMedios({ camara: 'permiso' })
+  assert.match(texto, /Cámara: el navegador no tiene permiso/); assert.match(texto, /candado/); assert.match(texto, /ver a los demás/); assert.match(texto, /chat/)
+  assert.doesNotMatch(texto, /Micrófono/)
 })
 test('sin problemas no hay mensaje', () => assert.equal(textoProblemasMedios({}), ''))
+
+test('las pistas marcador ocupan el lugar de cámara y micrófono y se liberan juntas', () => {
+  const video = pista('video'); const audio = pista('audio'); let cerrado = false
+  const m = crearPistasMarcador(() => video, () => ({ pista: audio, cerrar: () => { cerrado = true } }))
+  assert.equal(m.camara, video); assert.equal(m.microfono, audio)
+  m.liberar()
+  assert.ok(video.detenida && audio.detenida && cerrado)
+})
+test('si el navegador no puede crear una pista vacía, ese dispositivo queda sin marcador', () => {
+  const audio = pista('audio')
+  const m = crearPistasMarcador(() => { throw new Error('sin captureStream') }, () => ({ pista: audio, cerrar: () => undefined }))
+  assert.equal(m.camara, null); assert.equal(m.microfono, audio)
+  const sinAudio = crearPistasMarcador(() => pista('video'), () => { throw new Error('sin AudioContext') })
+  assert.equal(sinAudio.microfono, null); sinAudio.liberar()
+})
