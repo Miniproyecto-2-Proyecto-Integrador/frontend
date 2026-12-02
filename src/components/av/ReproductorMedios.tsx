@@ -17,6 +17,14 @@ export function ReproductorMedios({ flujo, silenciado, mostrarVideo, espejo = fa
     return () => { video.srcObject = null }
   }, [flujo])
   useEffect(() => { if (elemento.current) elemento.current.muted = silenciado }, [silenciado])
+  // Entrar a la sala no requiere un clic, así que el navegador puede bloquear el sonido: el primer gesto de la persona lo activa.
+  useEffect(() => {
+    if (!bloqueado) return
+    const reproducir = () => { elemento.current?.play().then(() => setBloqueado(false), () => undefined) }
+    window.addEventListener('pointerdown', reproducir, { once: true })
+    window.addEventListener('keydown', reproducir, { once: true })
+    return () => { window.removeEventListener('pointerdown', reproducir); window.removeEventListener('keydown', reproducir) }
+  }, [bloqueado])
 
   return (
     <>

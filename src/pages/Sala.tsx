@@ -78,7 +78,7 @@ function SalaAbierta({ id }: { id: string | undefined }) {
       </div>
     </header>
     {conexion === 'sin-conexion' && <MensajeAviso>{mensajeConexion} Si te pierdes un cambio de la sala, recarga la página.</MensajeAviso>}
-    <AvisosAv vista={av.vista} aviso={av.aviso} capturando={av.capturando} onReintentar={av.reintentar} />
+    <AvisosAv vista={av.vista} aviso={av.aviso} anuncio={av.anuncio} capturando={av.capturando} onReintentar={av.reintentar} />
     <AnunciosSala anuncios={anuncios} />
     <div className={`grid min-h-0 flex-1 gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_26rem] ${chatAbierto ? 'max-lg:grid-rows-[auto_minmax(0,1fr)]' : 'max-lg:grid-rows-[minmax(0,1fr)]'}`}>
       <div className={`min-h-0 overflow-y-auto rounded-3xl border border-papel/15 bg-cafe-oscuro p-3 shadow-papel sm:p-4 ${chatAbierto ? 'max-lg:p-2' : ''}`}>
@@ -93,7 +93,8 @@ function SalaAbierta({ id }: { id: string | undefined }) {
       <Button variante="secundario" className="min-w-0 flex-1 px-3 aria-expanded:bg-hoja-claro sm:flex-none sm:px-6 lg:hidden" aria-expanded={chatAbierto} aria-controls="panel-chat" onClick={() => setChatAbierto(abierto => !abierto)}>
         <MessagesSquare aria-hidden="true" size={20} className="shrink-0" /><span className="max-sm:sr-only">{chatAbierto ? 'Ocultar ' : 'Mostrar '}</span><span className="max-sm:first-letter:uppercase">chat</span>
       </Button>
-      <ControlesAv vista={av.vista} capturando={av.capturando} silenciado={av.silenciado} onUnirse={av.unirse} onSalir={av.salir} onAlternarSilencio={av.alternarSilencio} />
+      <ControlesAv vista={av.vista} medios={av.medios} capturando={av.capturando} silenciado={av.silenciado} disponible={av.disponible}
+        onCamara={av.alternarCamara} onMicrofono={av.alternarMicrofono} onAlternarSilencio={av.alternarSilencio} />
       {esAnfitrion && <details className="relative min-w-0 flex-1 sm:flex-none">
         <summary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-xl border-2 border-primario bg-papel px-3 py-2 text-base font-bold text-primario transition-[background-color] duration-200 hover:bg-hoja-claro motion-reduce:transition-none sm:inline-flex sm:w-auto sm:px-6 [&::-webkit-details-marker]:hidden">
           <Settings aria-hidden="true" size={18} className="shrink-0" />Administrar<span className="max-sm:sr-only"> sala</span>

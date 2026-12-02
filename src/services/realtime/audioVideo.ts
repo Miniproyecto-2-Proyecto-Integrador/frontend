@@ -17,6 +17,8 @@ export const VISTA_AV_INICIAL: VistaAv = { fase: 'apagado', mensaje: '', conexio
 export type PeerAv = {
   signal(dato: unknown): void
   destroy(): void
+  // Cambia la pista de un emisor que ya existe: no renegocia, así que el servidor no ve nada.
+  replaceTrack(anterior: MediaStreamTrack, nueva: MediaStreamTrack | null, flujo: MediaStream): void
   on(evento: string, manejador: (...argumentos: any[]) => void): unknown // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 export type FabricaPeer = (opciones: { initiator: boolean; stream?: MediaStream; config: { iceServers: ServidorIce[] } }) => PeerAv
@@ -25,6 +27,8 @@ export type ControladorAv = {
   unirse(flujo: MediaStream | null, medios: Medios): void
   salir(): void
   declararMedios(medios: Medios): void
+  // Cambia una pista en todos los pares sanos. Devuelve false si alguno no pudo (hay que reconstruir la sesión).
+  reemplazarPista(anterior: MediaStreamTrack, nueva: MediaStreamTrack): boolean
   reintentar(): void
   alSalaConfirmada(): void
   alPerderConexion(): void
@@ -117,6 +121,13 @@ export function crearControladorAv({
         clearTimeout(plazo)
         resolver(leerAcuse(respuesta, validar) ?? { ok: false, error: M.respuestaInvalida })
       })
+    })
+  }
+  // Lo que quedó en «deseado» manda: si cambió mientras el alta estaba en vuelo, se vuelve a declarar al terminar.
+  function declarar() {
+    if (!conexionAvId || !deseado) return
+    void pedir('av:medios', { salaId, conexionAvId, medios: deseado.medios }, esRevision).then(r => {
+      if (!r.ok && r.codigo === 'CONEXION_OBSOLETA') solicitarReconstruccion(r.error, r.codigo)
     })
   }
   const detenerRemoto = (id: string) => { if (socket.connected) void pedir('av:detener', { salaId, conexionAvId: id }, esDetenido) }
@@ -272,6 +283,7 @@ export function crearControladorAv({
     if (altaEnCurso || conexionAvId || !deseado || !salaLista || destruido || !socket.connected) return
     altaEnCurso = true
     const gen = generacion
+    const enviados = deseado.medios
     poner('conectando')
     const resultado = await pedir<InicioAv>('av:iniciar', { salaId, medios: deseado.medios }, esInicioAv, esperaAltaMs)
     if (gen !== generacion || destruido) {
@@ -296,6 +308,7 @@ export function crearControladorAv({
     snapshotTemprano = null
     if (temprano) aplicarSnapshot(temprano)
     if (conexionAvId) poner('activo')
+    if (deseado && (deseado.medios.camara !== enviados.camara || deseado.medios.microfono !== enviados.microfono)) declarar()
   }
 
   const alEstado = (dato: unknown) => {
@@ -356,10 +369,17 @@ export function crearControladorAv({
     },
     declararMedios(medios) {
       if (deseado) deseado.medios = medios
-      if (!conexionAvId) return
-      void pedir('av:medios', { salaId, conexionAvId, medios }, esRevision).then(r => {
-        if (!r.ok && r.codigo === 'CONEXION_OBSOLETA') solicitarReconstruccion(r.error, r.codigo)
-      })
+      declarar()
+    },
+    reemplazarPista(anterior, nueva) {
+      const flujo = deseado?.flujo
+      if (!flujo) return false
+      let completo = true
+      for (const entrada of pares.values()) {
+        if (entrada.cerrado || entrada.estado === 'fallido') continue
+        try { entrada.peer.replaceTrack(anterior, nueva, flujo) } catch { completo = false }
+      }
+      return completo
     },
     reintentar() {
       if (destruido || !deseado) return
