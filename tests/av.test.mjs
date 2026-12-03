@@ -1,7 +1,7 @@
 import './soporte/cargarFuentes.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-const { leerAcuse, normalizarSenalSaliente, esEstadoSalaAv, esRecibirSenal, esInicioAv, combinarParticipantes, etiquetaCamara, etiquetaMicrofono } = await import('../src/services/av.ts')
+const { leerAcuse, normalizarSenalSaliente, esEstadoSalaAv, esRecibirSenal, esInicioAv, combinarParticipantes, etiquetaCamara, etiquetaMicrofono, estadoDelRecuadro, describirRecuadro } = await import('../src/services/av.ts')
 const { esParticipante } = await import('../src/services/chat.ts')
 
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -75,4 +75,28 @@ test('el flujo local solo se muestra si ya hay alta audiovisual', () => {
 test('las etiquetas distinguen activo, apagado y no disponible', () => {
   assert.equal(etiquetaCamara('activo'), 'Cámara activa'); assert.equal(etiquetaCamara('inactivo'), 'Cámara apagada')
   assert.equal(etiquetaMicrofono('no-disponible'), 'Micrófono no disponible'); assert.equal(etiquetaMicrofono(undefined), 'Micrófono apagado')
+})
+
+const recuadro = (extra = {}) => ({ clave: 'p-luis', participante: { nombre: 'luis', esAnfitrion: false, participanteId: 'p-luis' }, esYo: false, enAv: true, medios, flujo: null, estadoPar: 'conectado', ...extra })
+test('estado del recuadro: presente en la sala no es lo mismo que conectado a la llamada', () => {
+  assert.equal(estadoDelRecuadro(recuadro()), 'conectado')
+  assert.equal(estadoDelRecuadro(recuadro({ estadoPar: 'negociando' })), 'conectando')
+  assert.equal(estadoDelRecuadro(recuadro({ estadoPar: null })), 'conectando')
+  assert.equal(estadoDelRecuadro(recuadro({ estadoPar: 'fallido' })), 'fallido')
+  assert.equal(estadoDelRecuadro(recuadro({ enAv: false, medios: null, estadoPar: null })), 'sin-llamada')
+})
+test('estado del recuadro propio: sigue la fase de mi llamada hasta que el servidor me incluye', () => {
+  const yo = extra => recuadro({ esYo: true, estadoPar: null, ...extra })
+  assert.equal(estadoDelRecuadro(yo()), 'conectado')
+  assert.equal(estadoDelRecuadro(yo({ enAv: false }), 'conectando'), 'conectando')
+  assert.equal(estadoDelRecuadro(yo({ enAv: false }), 'error'), 'fallido')
+  assert.equal(estadoDelRecuadro(yo({ enAv: false }), 'apagado'), 'sin-llamada')
+  assert.equal(estadoDelRecuadro(yo({ enAv: false })), 'sin-llamada')
+})
+test('descripción accesible: nombre, rol, cámara, micrófono y conexión', () => {
+  assert.equal(describirRecuadro(recuadro({ medios: { camara: 'activo', microfono: 'inactivo' } }), 'conectado'), 'luis. Cámara activa. Micrófono apagado.')
+  assert.equal(describirRecuadro(recuadro({ esYo: true, participante: { nombre: 'ana', esAnfitrion: true } }), 'conectado'), 'ana (tú), anfitrión. Cámara activa. Micrófono apagado.')
+  assert.equal(describirRecuadro(recuadro({ medios: { camara: 'no-disponible', microfono: 'activo' } }), 'conectando'), 'luis. Cámara no disponible. Micrófono activo. Conectando.')
+  assert.match(describirRecuadro(recuadro(), 'fallido'), /Sin conexión de cámara y micrófono\.$/)
+  assert.equal(describirRecuadro(recuadro({ enAv: false, medios: null }), 'sin-llamada'), 'luis. Cámara apagada. Micrófono apagado. No está en la llamada.')
 })
