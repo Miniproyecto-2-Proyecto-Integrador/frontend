@@ -2,7 +2,7 @@ import { MessagesSquare, Phone, Settings } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AvisosAv } from '../components/av/AvisosAv'
-import { ControlesAv } from '../components/av/ControlesAv'
+import { ControlesAv, SilenciarDemas } from '../components/av/ControlesAv'
 import { AnunciosSala } from '../components/chat/AnunciosSala'
 import { ChatSala } from '../components/chat/ChatSala'
 import { ListaParticipantes } from '../components/chat/ListaParticipantes'
@@ -83,21 +83,22 @@ function SalaAbierta({ id }: { id: string | undefined }) {
     <div className={`grid min-h-0 flex-1 gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_26rem] ${chatAbierto ? 'max-lg:grid-rows-[auto_minmax(0,1fr)]' : 'max-lg:grid-rows-[minmax(0,1fr)]'}`}>
       <div className={`min-h-0 overflow-y-auto rounded-3xl border border-papel/15 bg-cafe-oscuro p-3 shadow-papel sm:p-4 ${chatAbierto ? 'max-lg:p-2' : ''}`}>
         <ListaParticipantes participantes={participantes} estado={conexion} miNombre={perfil?.username} miAvatar={perfil?.avatar} compacto={chatAbierto}
-          av={{ vista: av.vista, flujoLocal: av.flujoLocal, silenciado: av.silenciado }} />
+          av={{ vista: av.vista, flujoLocal: av.flujoLocal, silenciado: av.silenciado }}
+          acciones={av.vista.fase === 'activo' ? <SilenciarDemas silenciado={av.silenciado} compacto={chatAbierto} onAlternar={av.alternarSilencio} /> : undefined} />
       </div>
       <div id="panel-chat" className={`zona-clara min-h-0 ${chatAbierto ? '' : 'max-lg:hidden'}`}>
         <ChatSala mensajes={mensajes} estado={conexion} enviar={enviarMensaje} historial={historial} />
       </div>
     </div>
     <div role="group" aria-label="Controles de la sala" className="zona-clara mx-auto flex w-full items-center justify-center gap-2 rounded-2xl bg-papel p-2 text-texto shadow-papel sm:w-fit sm:gap-3">
+      <ControlesAv medios={av.medios} capturando={av.capturando} disponible={av.disponible}
+        onCamara={av.alternarCamara} onMicrofono={av.alternarMicrofono} />
       <Button variante="secundario" className="min-w-0 flex-1 px-3 aria-expanded:bg-hoja-claro sm:flex-none sm:px-6 lg:hidden" aria-expanded={chatAbierto} aria-controls="panel-chat" onClick={() => setChatAbierto(abierto => !abierto)}>
-        <MessagesSquare aria-hidden="true" size={20} className="shrink-0" /><span className="max-sm:sr-only">{chatAbierto ? 'Ocultar ' : 'Mostrar '}</span><span className="max-sm:first-letter:uppercase">chat</span>
+        <MessagesSquare aria-hidden="true" size={20} className="shrink-0" /><span className="max-sm:sr-only">{chatAbierto ? 'Ocultar ' : 'Mostrar '}</span><span className="max-sm:first-letter:uppercase max-[22.5rem]:sr-only">chat</span>
       </Button>
-      <ControlesAv vista={av.vista} medios={av.medios} capturando={av.capturando} silenciado={av.silenciado} disponible={av.disponible}
-        onCamara={av.alternarCamara} onMicrofono={av.alternarMicrofono} onAlternarSilencio={av.alternarSilencio} />
-      {esAnfitrion && <details className="relative min-w-0 flex-1 sm:flex-none">
-        <summary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-xl border-2 border-primario bg-papel px-3 py-2 text-base font-bold text-primario transition-[background-color] duration-200 hover:bg-hoja-claro motion-reduce:transition-none sm:inline-flex sm:w-auto sm:px-6 [&::-webkit-details-marker]:hidden">
-          <Settings aria-hidden="true" size={18} className="shrink-0" />Administrar<span className="max-sm:sr-only"> sala</span>
+      {esAnfitrion && <details className="relative shrink-0">
+        <summary className="flex size-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border-2 border-primario bg-papel text-base font-bold text-primario transition-[background-color] duration-200 hover:bg-hoja-claro motion-reduce:transition-none sm:size-auto sm:min-h-11 sm:px-6 sm:py-2 [&::-webkit-details-marker]:hidden">
+          <Settings aria-hidden="true" size={18} className="shrink-0" /><span className="max-sm:sr-only">Administrar sala</span>
         </summary>
         <div className="zona-clara z-40 text-texto max-lg:fixed max-lg:inset-x-3 max-lg:bottom-24 max-lg:max-h-[calc(100dvh-8rem)] max-lg:overflow-y-auto lg:absolute lg:bottom-full lg:left-1/2 lg:mb-3 lg:w-[24rem] lg:-translate-x-1/2">
           <AdministrarSala id={sala.id} nombre={nombre}
