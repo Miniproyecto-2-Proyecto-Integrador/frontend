@@ -5,10 +5,11 @@ import type { Medios } from '../../types/av'
 
 // US-09: estado de cámara y micrófono de un recuadro. «Apagado» se ve por el ícono tachado y no solo por el color; el texto que
 // lee el lector de pantalla va en el recuadro (describirRecuadro), así que todo esto se oculta a las tecnologías de apoyo.
+// Va dentro del pie del recuadro (junto al nombre), no flotando aparte: así nunca se montan aunque el recuadro sea angosto.
 export function IndicadoresMedios({ medios, compacto }: { medios: Medios | null; compacto: boolean }) {
-  const icono = compacto ? 'size-4 lg:size-5' : 'size-5'
+  const icono = compacto ? 'size-4 lg:size-5' : 'size-4 sm:size-5'
   return (
-    <span aria-hidden="true" className={`absolute right-3 bottom-3 flex items-center gap-1.5 rounded-xl bg-papel px-2 py-1.5 text-texto ${compacto ? 'max-lg:right-1 max-lg:bottom-1 max-lg:gap-1 max-lg:px-1.5 max-lg:py-1' : ''}`}>
+    <span aria-hidden="true" className={`flex shrink-0 items-center gap-1 rounded-xl bg-papel px-1.5 py-1 text-texto sm:gap-1.5 sm:px-2 sm:py-1.5 ${compacto ? 'max-lg:gap-1 max-lg:px-1.5 max-lg:py-1' : ''}`}>
       <span title={etiquetaMicrofono(medios?.microfono)}>{medios?.microfono === 'activo' ? <Mic className={icono} /> : <MicOff className={icono} />}</span>
       <span title={etiquetaCamara(medios?.camara)}>{medios?.camara === 'activo' ? <Video className={icono} /> : <VideoOff className={icono} />}</span>
     </span>
