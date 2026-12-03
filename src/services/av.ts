@@ -1,6 +1,7 @@
 import { CODIGOS_AV } from '../types/av'
 import type { Acuse, AvFinalizado, CodigoAv, ConfiguracionIce, EstadoDispositivo, EstadoSalaAv, InicioAv, Medios, ParAv, ParticipanteAv, RecibirSenal, Senal } from '../types/av'
 import type { Participante } from '../types/chat'
+import type { FaseAv } from './realtime/audioVideo'
 
 // US-12: validación de lo que llega por Socket.IO y adaptación de las señales de simple-peer al contrato del servidor.
 
@@ -138,4 +139,22 @@ export function combinarParticipantes(
       medios: av?.medios ?? null, flujo: esYo ? (av ? flujoLocal : null) : (par?.flujo ?? null), estadoPar: par?.estado ?? null,
     }
   })
+}
+
+// US-09: lo que se sabe de la conexión de audio y video con quien aparece en un recuadro. Es distinto de estar presente en la sala:
+// alguien puede estar en la sala (y en el chat) sin llamada, o con la llamada todavía conectando o caída.
+export type EstadoRecuadro = 'sin-llamada' | 'conectando' | 'conectado' | 'fallido'
+export function estadoDelRecuadro(r: Recuadro, fase: FaseAv = 'apagado'): EstadoRecuadro {
+  if (r.esYo) return r.enAv ? 'conectado' : fase === 'conectando' ? 'conectando' : fase === 'error' ? 'fallido' : 'sin-llamada'
+  if (!r.enAv) return 'sin-llamada'
+  return r.estadoPar === 'conectado' ? 'conectado' : r.estadoPar === 'fallido' ? 'fallido' : 'conectando'
+}
+
+// Texto para el lector de pantalla: quién es y el estado de su cámara, su micrófono y su conexión. Los íconos y chips del recuadro
+// son solo visuales; esta es la única descripción que se lee.
+export function describirRecuadro(r: Recuadro, estado: EstadoRecuadro): string {
+  const { participante: p } = r
+  const quien = `${p.nombre}${r.esYo ? ' (tú)' : ''}${p.esAnfitrion ? ', anfitrión' : ''}.`
+  const conexion = estado === 'conectando' ? ' Conectando.' : estado === 'fallido' ? ' Sin conexión de cámara y micrófono.' : estado === 'sin-llamada' ? ' No está en la llamada.' : ''
+  return `${quien} ${etiquetaCamara(r.medios?.camara)}. ${etiquetaMicrofono(r.medios?.microfono)}.${conexion}`
 }
