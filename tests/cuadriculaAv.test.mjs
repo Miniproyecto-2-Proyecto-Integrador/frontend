@@ -59,8 +59,8 @@ test('los indicadores muestran el estado con íconos distintos y no solo con col
 })
 test('los íconos, chips y la etiqueta visual del nombre no se leen dos veces', () => {
   const luis = tile(render(), 'luis')
-  assert.match(luis, /aria-hidden="true" class="absolute right-3 bottom-3 flex/)
-  assert.match(luis, /<span aria-hidden="true" class="absolute bottom-3 left-3[^"]*">/)
+  assert.match(luis, /<span aria-hidden="true" class="flex shrink-0 items-center gap-1 rounded-xl bg-papel/) // indicadores
+  assert.match(luis, /<span aria-hidden="true" class="absolute inset-x-2 bottom-2 flex items-end justify-between[^"]*">/) // pie con el nombre
   assert.match(tile(render(), 'ana'), /aria-hidden="true" class="absolute top-3 right-3[^"]*"[^>]*><span[^>]*>.*Anfitrión/)
 })
 test('el video se muestra solo si la cámara está declarada activa y hay una pista viva; si no, avatar', () => {
@@ -92,4 +92,18 @@ test('la rejilla se reorganiza según cuántas personas hay', () => {
 test('sin datos de la llamada la lista sigue funcionando con la presencia', () => {
   const html = renderToStaticMarkup(createElement(ListaParticipantes, { participantes: presencia.slice(0, 2), estado: 'conectada', miNombre: 'ana' }))
   assert.equal(recuadros(html).length, 2); assert.match(html, /Participantes <span[^>]*>\(2\)/); assert.match(html, /No está en la llamada\./)
+})
+test('el pie del recuadro pone nombre e indicadores en una misma fila: el nombre cede espacio y no se monta con los íconos', () => {
+  const luis = tile(render(), 'luis')
+  const pie = luis.slice(luis.indexOf('absolute inset-x-2 bottom-2'))
+  assert.ok(pie.indexOf('min-w-0 rounded-xl') < pie.indexOf('flex shrink-0 items-center'), 'nombre y luego indicadores, dentro del mismo pie')
+  assert.match(pie, /line-clamp-2 break-all font-bold/) // hasta dos líneas, nunca desborda
+  assert.doesNotMatch(luis, /max-w-\[calc\(100%-/)
+})
+test('las acciones de la lista (silenciar a los demás) van junto al título, no dentro de la rejilla', () => {
+  const html = render({ acciones: createElement('button', null, 'Silenciar a los demás') })
+  const cabecera = html.slice(0, html.indexOf('<ul'))
+  assert.match(cabecera, /<h2 id="titulo-participantes"[^>]*>.*Participantes.*<\/h2><button>Silenciar a los demás<\/button>/)
+  assert.doesNotMatch(html.slice(html.indexOf('<ul')), /Silenciar a los demás/)
+  assert.doesNotMatch(render(), /Silenciar a los demás/)
 })
