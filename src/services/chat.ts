@@ -62,3 +62,28 @@ export function textoAnuncioMensaje(mensaje: Mensaje): string {
   const texto = mensaje.texto.length > 300 ? `${mensaje.texto.slice(0, 300)}…` : mensaje.texto
   return `${mensaje.autor} escribió: ${texto}`
 }
+
+type EstadoChat = { mensajes: Mensaje[]; abierto: boolean; sinLeer: number }
+type AccionChat = { tipo: 'alternar' | 'cerrar' } | { tipo: 'incorporar'; mensajes: Mensaje[] } | { tipo: 'recibir'; mensaje: Mensaje }
+
+export const CHAT_INICIAL: EstadoChat = { mensajes: [], abierto: false, sinLeer: 0 }
+
+export function actualizarChat(estado: EstadoChat, accion: AccionChat): EstadoChat {
+  switch (accion.tipo) {
+    case 'alternar':
+      return { ...estado, abierto: !estado.abierto, sinLeer: 0 }
+    case 'cerrar':
+      return { ...estado, abierto: false }
+    case 'incorporar':
+      return { ...estado, mensajes: fusionarMensajes(estado.mensajes, accion.mensajes) }
+    case 'recibir': {
+      const { mensaje } = accion
+      const nuevoRemoto = !estado.abierto && !mensaje.esPropio && !estado.mensajes.some(m => m.id === mensaje.id)
+      return {
+        ...estado,
+        mensajes: fusionarMensajes(estado.mensajes, [mensaje]),
+        sinLeer: estado.sinLeer + Number(nuevoRemoto),
+      }
+    }
+  }
+}

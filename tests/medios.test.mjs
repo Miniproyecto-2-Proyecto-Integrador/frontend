@@ -59,3 +59,24 @@ test('si el navegador no puede crear una pista vacía, ese dispositivo queda sin
   const sinAudio = crearPistasMarcador(() => pista('video'), () => { throw new Error('sin AudioContext') })
   assert.equal(sinAudio.microfono, null); sinAudio.liberar()
 })
+
+test('la pantalla solicita solo video y libera cualquier pista sobrante', async () => {
+  const { capturarPantalla } = await import('../src/services/medios.ts')
+  const pantalla = { readyState: 'live' }
+  let liberada = false
+  const audio = { stop: () => { liberada = true } }
+  const resultado = await capturarPantalla({ getDisplayMedia: opciones => {
+    assert.deepEqual(opciones, { video: true, audio: false })
+    return { getVideoTracks: () => [pantalla], getTracks: () => [audio, pantalla] }
+  } })
+  assert.deepEqual(resultado, { pista: pantalla })
+  assert.equal(liberada, true)
+})
+
+test('captura incompatible, cancelada y bloqueada tienen resultados distintos', async () => {
+  const { capturarPantalla } = await import('../src/services/medios.ts')
+  assert.match((await capturarPantalla({})).error, /no permite/)
+  const rechazar = nombre => ({ getDisplayMedia: async () => { throw new DOMException('', nombre) } })
+  assert.deepEqual(await capturarPantalla(rechazar('NotAllowedError')), { cancelada: true })
+  assert.match((await capturarPantalla(rechazar('SecurityError'))).error, /permisos/)
+})

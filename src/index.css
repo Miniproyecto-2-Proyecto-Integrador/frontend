@@ -205,3 +205,8 @@
 .fondo-hojas path {
   vector-effect: non-scaling-stroke;
 }
+
+/* El escenario mide el espacio que deja el panel plegable, independientemente del ancho de ventana. */
+.escenario-sala {
+  container-type: size;
+}

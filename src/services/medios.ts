@@ -82,3 +82,28 @@ export function textoProblemasMedios({ camara, microfono }: ProblemasMedios): st
     ? ' Para habilitarlo, abre el candado junto a la dirección de la página, permite el acceso y vuelve a activarlo.' : ''
   return `${partes}${ayuda} Sigues en la sala: puedes ver a los demás y usar el chat.`
 }
+
+export type ResultadoPantalla = { pista: MediaStreamTrack } | { cancelada: true } | { error: string }
+
+export function admitePantalla() {
+  return typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function'
+}
+
+export async function capturarPantalla(
+  dispositivos = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices,
+): Promise<ResultadoPantalla> {
+  if (!dispositivos?.getDisplayMedia) return { error: 'Este navegador no permite iniciar una captura de pantalla.' }
+  try {
+    const flujo = await dispositivos.getDisplayMedia({ video: true, audio: false })
+    const pista = flujo.getVideoTracks().find(track => track.readyState === 'live')
+    for (const track of flujo.getTracks()) if (track !== pista) track.stop()
+    return pista ? { pista } : { error: 'El navegador no devolvió una pista de pantalla activa.' }
+  } catch (error) {
+    const nombre = (error as { name?: string } | null)?.name
+    // NotAllowedError también es el resultado de cerrar el selector. El navegador no distingue las dos causas.
+    if (nombre === 'NotAllowedError' || nombre === 'AbortError') return { cancelada: true }
+    if (nombre === 'SecurityError') return { error: 'Tu navegador o tu sistema bloqueó la captura de pantalla. Revisa los permisos e inténtalo de nuevo.' }
+    if (nombre === 'NotReadableError') return { error: 'El navegador no pudo leer la pantalla elegida. Prueba con otra ventana o revisa los permisos del sistema.' }
+    return { error: 'Ocurrió un problema al capturar la pantalla. Inténtalo de nuevo.' }
+  }
+}

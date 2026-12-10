@@ -17,7 +17,7 @@ const dispositivo = (valor: unknown): valor is EstadoDispositivo => valor === 'a
 
 export function esMedios(valor: unknown): valor is Medios {
   const m = objeto(valor)
-  return !!m && dispositivo(m.camara) && dispositivo(m.microfono)
+  return !!m && dispositivo(m.camara) && dispositivo(m.microfono) && (m.presentando === undefined || typeof m.presentando === 'boolean')
 }
 const esParticipanteAv = (valor: unknown): valor is ParticipanteAv => {
   const p = objeto(valor)
@@ -157,4 +157,22 @@ export function describirRecuadro(r: Recuadro, estado: EstadoRecuadro): string {
   const quien = `${p.nombre}${r.esYo ? ' (tú)' : ''}${p.esAnfitrion ? ', anfitrión' : ''}.`
   const conexion = estado === 'conectando' ? ' Conectando.' : estado === 'fallido' ? ' Sin conexión de cámara y micrófono.' : estado === 'sin-llamada' ? ' No está en la llamada.' : ''
   return `${quien} ${etiquetaCamara(r.medios?.camara)}. ${etiquetaMicrofono(r.medios?.microfono)}.${conexion}`
+}
+
+export type Presentacion = {
+  conexionAvId: string
+  nombre: string
+  propia: boolean
+  flujo: MediaStream | null
+}
+
+export function listarPresentaciones(vista: VistaCombinable, flujoLocal: MediaStream | null): Presentacion[] {
+  const estado = vista.estado
+  if (!estado) return []
+  return estado.participantes.flatMap(({ conexionAvId, nombre, medios }) => {
+    const propia = conexionAvId === estado.paraAvId
+    if (!(propia ? flujoLocal : medios.presentando)) return []
+    const flujo = propia ? flujoLocal : vista.pares.find(par => par.remotoAvId === conexionAvId)?.flujo ?? null
+    return [{ conexionAvId, nombre, propia, flujo }]
+  })
 }
