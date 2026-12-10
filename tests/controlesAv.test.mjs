@@ -26,11 +26,15 @@ test('el ícono y el texto cambian con el estado: tachado y «Activar» si está
   const apagado = botones(controles())
   assert.match(apagado[0], /lucide-mic-off/); assert.match(apagado[1], /lucide-video-off/)
   const encendidos = botones(controles({ medios: { camara: 'activo', microfono: 'activo' } }))
+  assert.match(encendidos[0], /bg-hoja-suave!/)
+  assert.match(encendidos[1], /bg-hoja-suave!/)
   assert.match(encendidos[0], /lucide-mic[" ][^>]*>.*Silenciar micrófono/); assert.match(encendidos[1], /lucide-video[" ][^>]*>.*Apagar cámara/)
   assert.match(botones(controles({ medios: { camara: 'no-disponible', microfono: 'no-disponible' } }))[1], /Activar cámara/)
 })
 test('se deshabilitan sin conexión o mientras se pide el permiso de ese dispositivo', () => {
-  const deshabilitado = boton => / disabled=""/.test(boton) // las clases «disabled:» no cuentan: se mira el atributo
+  const deshabilitado = boton => /aria-disabled="true"/.test(boton)
+  assert.doesNotMatch(controles({ disponible: false }), / disabled=""/)
+  assert.match(controles({ disponible: false }), /Disponible cuando se conecten el audio y el video/)
   assert.equal(botones(controles({ disponible: false })).filter(deshabilitado).length, 2)
   const b = botones(controles({ capturando: { camara: true, microfono: false } }))
   assert.ok(!deshabilitado(b[0])); assert.ok(deshabilitado(b[1]))
@@ -46,4 +50,26 @@ test('silenciar a los demás: botón cuadrado en celular, estado con aria-presse
 test('con el chat abierto en celular el botón de silenciar se compacta', () => {
   const compacto = renderToStaticMarkup(createElement(SilenciarDemas, { silenciado: false, compacto: true, onAlternar() {} }))
   assert.match(compacto, /max-lg:min-h-9/); assert.match(compacto, /max-sm:size-9/); assert.doesNotMatch(compacto, /max-sm:size-11/)
+})
+
+test('cada botón referencia su descripción contextual y permite apagar un medio activo sin conexión', () => {
+  const html = controles({ medios: { camara: 'activo', microfono: 'inactivo' }, disponible: false })
+  const [microfono, camara] = botones(html)
+  const id = camara.match(/aria-describedby="([^"]+)"/)[1]
+  assert.ok(html.includes(`id="${id}" role="tooltip"`))
+  assert.match(html, /Tu cámara está encendida. Pulsa para apagarla./)
+  assert.match(microfono, /aria-disabled="true"/)
+  assert.doesNotMatch(camara, /aria-disabled="true"/)
+})
+
+test('los avisos distinguen permiso pendiente, éxito y fallo de sincronización', async () => {
+  const { AvisosAv } = await import('../src/components/av/AvisosAv.tsx')
+  const avisos = (capturando, anuncio = '', mediosSinConfirmar = false) => renderToStaticMarkup(createElement(AvisosAv, {
+    vista: { fase: 'activo', pares: [], mediosSinConfirmar }, capturando, aviso: '', anuncio,
+    onReintentar() {}, onReintentarMedios() {},
+  }))
+  assert.match(avisos({ camara: true, microfono: false }), /Pidiendo permiso para la cámara…/)
+  assert.match(avisos({ camara: false, microfono: true }), /Pidiendo permiso para el micrófono…/)
+  assert.match(avisos(sin, 'Cámara activada.'), /bg-exito-fondo.*Cámara activada/)
+  assert.match(avisos(sin, '', true), /Volver a sincronizar/)
 })

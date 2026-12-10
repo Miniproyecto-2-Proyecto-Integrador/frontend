@@ -49,11 +49,11 @@ function iniciar(extra = {}) {
   return { socket, ctrl, peers, vistas, ultima: () => vistas.at(-1) }
 }
 // Deja la sesión lista: sala confirmada, alta aceptada con un par (iniciador: YO).
-async function conAlta({ pares = [par(PAR1, OTRO, YO)], flujo = { id: 'local' } } = {}) {
-  const t = iniciar()
+async function conAlta({ pares = [par(PAR1, OTRO, YO)], flujo = { id: 'local' }, opciones } = {}) {
+  const t = iniciar(opciones)
   t.ctrl.alSalaConfirmada(); t.ctrl.unirse(flujo, medios)
   t.socket.de('av:iniciar')[0].ack(ok({ conexionAvId: YO, estado: snap({ pares }), ice }))
-  await espera(1)
+  await Promise.resolve()
   return t
 }
 
@@ -308,4 +308,73 @@ test('los medios que cambian mientras el alta estaba en vuelo se declaran al ter
 test('si los medios no cambiaron durante el alta no se vuelven a declarar', async () => {
   const t = await conAlta()
   assert.equal(t.socket.de('av:medios').length, 0)
+})
+
+const camaraApagada = { ...medios, camara: 'inactivo' }
+const ambosApagados = { ...camaraApagada, microfono: 'inactivo' }
+
+test('un rechazo reintenta solo el último estado y conserva el par', async t => {
+  const { socket, ctrl, peers } = await conAlta({ opciones: { retardoMedios: () => 0 } })
+  t.after(() => ctrl.destruir())
+  ctrl.declararMedios(camaraApagada)
+  ctrl.declararMedios(ambosApagados)
+  assert.equal(socket.de('av:medios').length, 1)
+  socket.de('av:medios')[0].ack(fallo('LIMITE_EXCEDIDO'))
+  await espera()
+  assert.deepEqual(socket.de('av:medios')[1].datos.medios, ambosApagados)
+  socket.de('av:medios')[1].ack(ok({ revision: 2 }))
+  assert.equal(socket.de('av:iniciar').length, 1)
+  assert.equal(peers[0].destruido, false)
+})
+
+test('el snapshot vigente confirma una declaración aunque se pierda el acuse', async t => {
+  const { socket, ctrl, ultima } = await conAlta({ opciones: { retardoMedios: () => 0 } })
+  t.after(() => ctrl.destruir())
+  ctrl.declararMedios(camaraApagada)
+  const actualizado = snap({ revision: 2, pares: [par(PAR1, OTRO, YO)] })
+  actualizado.participantes[0].medios = camaraApagada
+  socket.recibir('av:estado-sala', actualizado)
+  await espera(60)
+  assert.equal(socket.de('av:medios').length, 1)
+  assert.equal(ultima().mediosSinConfirmar, false)
+})
+
+test('si vence el acuse se reintenta una vez y se permite volver a sincronizar', async t => {
+  const plazoAcuse = 25
+  const retardo = 10
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { socket, ctrl, ultima } = await conAlta({
+    opciones: { esperaAcuseMs: plazoAcuse, retardoMedios: () => retardo },
+  })
+  t.after(() => ctrl.destruir())
+
+  ctrl.declararMedios(camaraApagada)
+  t.mock.timers.tick(plazoAcuse)
+  await Promise.resolve() // El vencimiento resuelve el acuse y programa el reintento.
+  assert.equal(socket.de('av:medios').length, 1)
+
+  t.mock.timers.tick(retardo)
+  assert.equal(socket.de('av:medios').length, 2)
+  t.mock.timers.tick(plazoAcuse)
+  await Promise.resolve()
+  assert.equal(ultima().mediosSinConfirmar, true)
+  t.mock.timers.tick(retardo)
+  assert.equal(socket.de('av:medios').length, 2)
+
+  ctrl.reintentarMedios()
+  socket.de('av:medios')[2].ack(ok({ revision: 2 }))
+  await Promise.resolve()
+  assert.equal(ultima().mediosSinConfirmar, false)
+})
+
+test('una respuesta de la generación anterior no provoca otro envío tras perder conexión', async t => {
+  const { socket, ctrl } = await conAlta({ opciones: { retardoMedios: () => 0 } })
+  t.after(() => ctrl.destruir())
+  ctrl.declararMedios(camaraApagada)
+  ctrl.alPerderConexion()
+  socket.de('av:medios')[0].ack(fallo('CONEXION_OBSOLETA'))
+  await espera()
+  assert.equal(socket.de('av:medios').length, 1)
+  assert.equal(socket.de('av:detener').length, 0)
+  assert.equal(socket.de('av:iniciar').length, 1)
 })

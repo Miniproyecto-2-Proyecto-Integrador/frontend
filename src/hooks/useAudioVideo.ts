@@ -49,13 +49,17 @@ export function useAudioVideo({ socket, idSala, estado }: { socket: SocketSala |
   // La sala se confirma otra vez tras cada reconexión; entonces se vuelve a pedir el alta audiovisual.
   useEffect(() => {
     if (estado === 'conectada') controlador.current?.alSalaConfirmada()
-    else controlador.current?.alPerderConexion()
+    else {
+      gestor.current?.cancelarCapturas()
+      controlador.current?.alPerderConexion()
+    }
   }, [estado, socket])
 
   const alternarCamara = useCallback(() => { void gestor.current?.alternar('camara') }, [])
   const alternarMicrofono = useCallback(() => { void gestor.current?.alternar('microfono') }, [])
   const reintentar = useCallback(() => controlador.current?.reintentar(), [])
+  const reintentarMedios = useCallback(() => controlador.current?.reintentarMedios(), [])
   const alternarSilencio = useCallback(() => setSilenciado(previo => !previo), [])
 
-  return { vista, ...local, silenciado, disponible: !!socket && !!idSala, alternarCamara, alternarMicrofono, reintentar, alternarSilencio }
+  return { vista, ...local, silenciado, disponible: estado === 'conectada' && vista.fase === 'activo', alternarCamara, alternarMicrofono, reintentar, reintentarMedios, alternarSilencio }
 }

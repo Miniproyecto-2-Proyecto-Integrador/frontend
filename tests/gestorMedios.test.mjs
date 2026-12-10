@@ -127,3 +127,34 @@ test('destruir apaga los dispositivos y una captura que llega tarde se descarta'
   assert.ok(tardia.detenida); assert.equal(t2.estados.length, antes); assert.equal(t2.llamadas.reemplazos.length, 0)
   await t2.gestor.alternar('microfono'); assert.equal(t2.solicitudes.microfono, 0)
 })
+
+test('liberar invalida la captura pendiente sin afectar una solicitud nueva', async () => {
+  const resolver = []
+  const { gestor, ultimo, llamadas } = montar({ capturas: { camara: () => new Promise(r => resolver.push(r)) } })
+  const vieja = gestor.alternar('camara')
+  gestor.liberar()
+  assert.equal(ultimo().capturando.camara, false)
+  const nueva = gestor.alternar('camara')
+  const obsoleta = pista('video', 'obsoleta')
+  resolver[0]({ pista: obsoleta })
+  await vieja
+  assert.equal(obsoleta.detenida, true)
+  assert.equal(ultimo().capturando.camara, true)
+  assert.equal(llamadas.reemplazos.length, 0)
+  resolver[1]({ pista: pista('video', 'nueva') })
+  await nueva
+  assert.equal(ultimo().medios.camara, 'activo')
+  assert.equal(ultimo().capturando.camara, false)
+})
+
+test('cancelar permisos al desconectar conserva el otro dispositivo y descarta errores tardíos', async () => {
+  let resolver
+  const { gestor, ultimo } = montar({ capturas: { camara: () => new Promise(r => { resolver = r }) } })
+  await gestor.alternar('microfono')
+  const permiso = gestor.alternar('camara')
+  gestor.cancelarCapturas()
+  resolver({ problema: 'permiso' })
+  await permiso
+  assert.deepEqual(ultimo().medios, { camara: 'inactivo', microfono: 'activo' })
+  assert.equal(ultimo().aviso, '')
+})

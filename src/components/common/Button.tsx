@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef, ReactNode } from 'react'
+import type { ComponentPropsWithRef } from 'react'
 import { Link } from 'react-router-dom'
 
 type Variante = 'primario' | 'secundario' | 'peligro'
@@ -27,16 +27,13 @@ export function ButtonLink({
   onClick,
   children,
   state,
-}: {
-  to: string
+  ...props
+}: Omit<ComponentPropsWithRef<typeof Link>, 'className'> & {
   variante?: Variante
   className?: string
-  onClick?: () => void
-  children: ReactNode
-  state?: unknown
 }) {
   return (
-    <Link to={to} state={state} onClick={onClick} className={`${base} ${estilos[variante]} ${className}`}>
+    <Link {...props} to={to} state={state} onClick={onClick} className={`${base} ${estilos[variante]} ${className}`}>
       {children}
     </Link>
   )

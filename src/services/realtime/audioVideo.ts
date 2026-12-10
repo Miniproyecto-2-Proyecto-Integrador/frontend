@@ -10,6 +10,7 @@ export type EstadoPar = 'negociando' | 'conectado' | 'fallido'
 export type VistaPar = { parId: string; remotoAvId: string; estado: EstadoPar; flujo: MediaStream | null }
 export type VistaAv = {
   fase: FaseAv; mensaje: string; codigo?: CodigoAv; conexionAvId: string | null
+  mediosSinConfirmar?: boolean
   estado: EstadoSalaAv | null; pares: VistaPar[]; version: number
 }
 export const VISTA_AV_INICIAL: VistaAv = { fase: 'apagado', mensaje: '', conexionAvId: null, estado: null, pares: [], version: 0 }
@@ -27,6 +28,7 @@ export type ControladorAv = {
   unirse(flujo: MediaStream | null, medios: Medios): void
   salir(): void
   declararMedios(medios: Medios): void
+  reintentarMedios(): void
   // Cambia una pista en todos los pares sanos. Devuelve false si alguno no pudo (hay que reconstruir la sesión).
   reemplazarPista(anterior: MediaStreamTrack, nueva: MediaStreamTrack): boolean
   reintentar(): void
@@ -37,6 +39,7 @@ export type ControladorAv = {
 
 type Opciones = {
   socket: SocketSala; salaId: string; crearPeer: FabricaPeer; alCambiar: (vista: VistaAv) => void
+  retardoMedios?: (codigo?: CodigoAv) => number
   esperaAcuseMs?: number; esperaAltaMs?: number; esperaNegociacionMs?: number; retardoReconstruccion?: () => number
 }
 type EntradaPar = {
@@ -58,6 +61,9 @@ const MAX_COLA_PAR = 16
 const MAX_COLA_TOTAL = 64
 const CODIGOS_TERMINALES: CodigoAv[] = ['AUTENTICACION_REQUERIDA', 'SESION_EXPIRADA', 'FUERA_DE_SALA', 'SALA_NO_DISPONIBLE']
 
+const mismosMedios = (a: Medios | undefined, b: Medios) =>
+  a?.camara === b.camara && a.microfono === b.microfono
+
 const M = {
   sinConexion: 'Sin conexión con el servidor. Cuando vuelva, conectaremos tu cámara y tu micrófono.',
   sinRespuesta: 'El servidor no respondió a tiempo. Intenta de nuevo.',
@@ -71,6 +77,7 @@ const M = {
 
 export function crearControladorAv({
   socket, salaId, crearPeer, alCambiar, esperaAcuseMs = ESPERA_ACUSE_MS, esperaAltaMs = ESPERA_ALTA_MS,
+  retardoMedios = codigo => codigo === 'LIMITE_EXCEDIDO' ? 10_000 : 750,
   esperaNegociacionMs = ESPERA_NEGOCIACION_MS, retardoReconstruccion = () => 500 + Math.random() * 1500,
 }: Opciones): ControladorAv {
   let fase: FaseAv = 'apagado'
@@ -85,6 +92,9 @@ export function crearControladorAv({
   let altaEnCurso = false
   let reconstruccionHecha = false
   let temporizadorReconstruccion: ReturnType<typeof setTimeout> | undefined
+  let publicandoMedios = false
+  let mediosSinConfirmar = false
+  let reintentoMedios: ReturnType<typeof setTimeout> | undefined
   let conexionAvId: string | null = null
   let ice: ConfiguracionIce | null = null
   let snapshot: EstadoSalaAv | null = null
@@ -99,7 +109,7 @@ export function crearControladorAv({
     if (destruido) return
     version += 1
     alCambiar({
-      fase, mensaje, codigo, conexionAvId, estado: snapshot, version,
+      fase, mensaje, codigo, conexionAvId, estado: snapshot, version, mediosSinConfirmar,
       pares: [...pares.values()].map(({ parId, remotoAvId, estado, flujo }) => ({ parId, remotoAvId, estado, flujo })),
     })
   }
@@ -123,12 +133,48 @@ export function crearControladorAv({
       })
     })
   }
-  // Lo que quedó en «deseado» manda: si cambió mientras el alta estaba en vuelo, se vuelve a declarar al terminar.
-  function declarar() {
-    if (!conexionAvId || !deseado) return
-    void pedir('av:medios', { salaId, conexionAvId, medios: deseado.medios }, esRevision).then(r => {
-      if (!r.ok && r.codigo === 'CONEXION_OBSOLETA') solicitarReconstruccion(r.error, r.codigo)
-    })
+  function confirmarMedios() {
+    if (!mediosSinConfirmar) return
+    mediosSinConfirmar = false
+    emitir()
+  }
+
+  // Solo hay una declaración en vuelo. Al responder, se contrasta con el último estado local.
+  async function declarar(reintentar = true) {
+    if (!conexionAvId || !deseado || publicandoMedios || reintentoMedios !== undefined) return
+    const gen = generacion
+    const revisionInicial = revision
+    const medios = deseado.medios
+    publicandoMedios = true
+    const resultado = await pedir('av:medios', { salaId, conexionAvId, medios }, esRevision)
+    if (gen !== generacion || !deseado) return
+    publicandoMedios = false
+
+    if (!resultado.ok && resultado.codigo === 'CONEXION_OBSOLETA') {
+      solicitarReconstruccion(resultado.error, resultado.codigo)
+      return
+    }
+
+    // El servidor publica antes de responder. Un snapshot posterior también confirma si se perdió el acuse.
+    const publicados = snapshot?.participantes.find(p => p.conexionAvId === conexionAvId)?.medios
+    const confirmado = resultado.ok || (revision > revisionInicial && mismosMedios(publicados, medios))
+    if (confirmado) {
+      if (mismosMedios(medios, deseado.medios)) confirmarMedios()
+      else void declarar()
+      return
+    }
+    if (reintentar) {
+      reintentoMedios = setTimeout(() => {
+        reintentoMedios = undefined
+        const actuales = snapshot?.participantes.find(p => p.conexionAvId === conexionAvId)?.medios
+        if (deseado && revision > revisionInicial && mismosMedios(actuales, deseado.medios)) confirmarMedios()
+        else void declarar(false)
+      }, retardoMedios(resultado.codigo))
+      return
+    }
+    mediosSinConfirmar = true
+    emitir()
+    if (!mismosMedios(medios, deseado.medios)) void declarar()
   }
   const detenerRemoto = (id: string) => { if (socket.connected) void pedir('av:detener', { salaId, conexionAvId: id }, esDetenido) }
 
@@ -144,6 +190,10 @@ export function crearControladorAv({
   function cerrarSesionLocal() {
     generacion += 1
     altaEnCurso = false
+    publicandoMedios = false
+    mediosSinConfirmar = false
+    clearTimeout(reintentoMedios)
+    reintentoMedios = undefined
     clearTimeout(temporizadorReconstruccion)
     for (const id of [...pares.keys()]) destruirPar(id)
     colas.clear()
@@ -273,6 +323,8 @@ export function crearControladorAv({
     if (nuevo.paraAvId !== conexionAvId || nuevo.salaId !== salaId || nuevo.revision < revision) return
     revision = nuevo.revision
     snapshot = nuevo
+    const publicados = nuevo.participantes.find(p => p.conexionAvId === conexionAvId)?.medios
+    if (deseado && mismosMedios(publicados, deseado.medios)) mediosSinConfirmar = false
     const vigentes = new Set(nuevo.pares.map(p => p.parId))
     for (const id of [...pares.keys()]) if (!vigentes.has(id)) destruirPar(id)
     for (const par of nuevo.pares) if (!pares.has(par.parId) && conexionAvId) crearPar(par)
@@ -308,7 +360,7 @@ export function crearControladorAv({
     snapshotTemprano = null
     if (temprano) aplicarSnapshot(temprano)
     if (conexionAvId) poner('activo')
-    if (deseado && (deseado.medios.camara !== enviados.camara || deseado.medios.microfono !== enviados.microfono)) declarar()
+    if (deseado && !mismosMedios(enviados, deseado.medios)) void declarar()
   }
 
   const alEstado = (dato: unknown) => {
@@ -369,8 +421,9 @@ export function crearControladorAv({
     },
     declararMedios(medios) {
       if (deseado) deseado.medios = medios
-      declarar()
+      void declarar()
     },
+    reintentarMedios() { void declarar() },
     reemplazarPista(anterior, nueva) {
       const flujo = deseado?.flujo
       if (!flujo) return false

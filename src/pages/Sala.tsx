@@ -1,8 +1,9 @@
 import { MessagesSquare, Phone, Settings } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { AvisosAv } from '../components/av/AvisosAv'
 import { ControlesAv, SilenciarDemas } from '../components/av/ControlesAv'
+import { DescripcionControl } from '../components/av/DescripcionControl'
 import { AnunciosSala } from '../components/chat/AnunciosSala'
 import { ChatSala } from '../components/chat/ChatSala'
 import { ListaParticipantes } from '../components/chat/ListaParticipantes'
@@ -78,38 +79,53 @@ function SalaAbierta({ id }: { id: string | undefined }) {
       </div>
     </header>
     {conexion === 'sin-conexion' && <MensajeAviso>{mensajeConexion} Si te pierdes un cambio de la sala, recarga la página.</MensajeAviso>}
-    <AvisosAv vista={av.vista} aviso={av.aviso} anuncio={av.anuncio} capturando={av.capturando} onReintentar={av.reintentar} />
+    <AvisosAv vista={av.vista} aviso={av.aviso} anuncio={av.anuncio} capturando={av.capturando} onReintentar={av.reintentar} onReintentarMedios={av.reintentarMedios} />
     <AnunciosSala anuncios={anuncios} />
     <div className={`grid min-h-0 flex-1 gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_26rem] ${chatAbierto ? 'max-lg:grid-rows-[auto_minmax(0,1fr)]' : 'max-lg:grid-rows-[minmax(0,1fr)]'}`}>
       <div className={`min-h-0 overflow-y-auto rounded-3xl border border-papel/15 bg-cafe-oscuro p-3 shadow-papel sm:p-4 ${chatAbierto ? 'max-lg:p-2' : ''}`}>
         <ListaParticipantes participantes={participantes} estado={conexion} miNombre={perfil?.username} miAvatar={perfil?.avatar} compacto={chatAbierto}
-          av={{ vista: av.vista, flujoLocal: av.flujoLocal, silenciado: av.silenciado }}
+          av={{ vista: av.vista, flujoLocal: av.flujoLocal, silenciado: av.silenciado, medios: av.medios, capturando: av.capturando }}
+          idSala={sala.id}
           acciones={av.vista.fase === 'activo' ? <SilenciarDemas silenciado={av.silenciado} compacto={chatAbierto} onAlternar={av.alternarSilencio} /> : undefined} />
       </div>
       <div id="panel-chat" className={`zona-clara min-h-0 ${chatAbierto ? '' : 'max-lg:hidden'}`}>
         <ChatSala mensajes={mensajes} estado={conexion} enviar={enviarMensaje} historial={historial} />
       </div>
     </div>
-    <div role="group" aria-label="Controles de la sala" className="zona-clara mx-auto flex w-full items-center justify-center gap-2 rounded-2xl bg-papel p-2 text-texto shadow-papel sm:w-fit sm:gap-3">
+    <div role="group" aria-label="Controles de la sala" className="zona-clara relative mx-auto flex w-full shrink-0 items-center justify-center gap-2 rounded-2xl bg-papel p-2 text-texto shadow-papel sm:w-fit sm:gap-3">
       <ControlesAv medios={av.medios} capturando={av.capturando} disponible={av.disponible}
         onCamara={av.alternarCamara} onMicrofono={av.alternarMicrofono} />
-      <Button variante="secundario" className="min-w-0 flex-1 px-3 aria-expanded:bg-hoja-claro sm:flex-none sm:px-6 lg:hidden" aria-expanded={chatAbierto} aria-controls="panel-chat" onClick={() => setChatAbierto(abierto => !abierto)}>
-        <MessagesSquare aria-hidden="true" size={20} className="shrink-0" /><span className="max-sm:sr-only">{chatAbierto ? 'Ocultar ' : 'Mostrar '}</span><span className="max-sm:first-letter:uppercase max-[22.5rem]:sr-only">chat</span>
-      </Button>
-      {esAnfitrion && <details className="relative shrink-0">
-        <summary className="flex size-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border-2 border-primario bg-papel text-base font-bold text-primario transition-[background-color] duration-200 hover:bg-hoja-claro motion-reduce:transition-none sm:size-auto sm:min-h-11 sm:px-6 sm:py-2 [&::-webkit-details-marker]:hidden">
-          <Settings aria-hidden="true" size={18} className="shrink-0" /><span className="max-sm:sr-only">Administrar sala</span>
-        </summary>
-        <div className="zona-clara z-40 text-texto max-lg:fixed max-lg:inset-x-3 max-lg:bottom-24 max-lg:max-h-[calc(100dvh-8rem)] max-lg:overflow-y-auto lg:absolute lg:bottom-full lg:left-1/2 lg:mb-3 lg:w-[24rem] lg:-translate-x-1/2">
-          <AdministrarSala id={sala.id} nombre={nombre}
-            alActualizar={nuevo => setCambio({ id: sala.id, nombre: nuevo })}
-            alEliminar={volverAlPanelPorEliminacion} />
-        </div>
-      </details>}
-      <Link to="/dashboard" aria-label="Salir de la sala" title="Salir de la sala"
-        className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-error text-white shadow-boton transition-[background-color,scale] duration-200 ease-(--ease-salida) hover:bg-red-800 motion-safe:active:scale-[0.96] motion-reduce:transition-none">
-        <Phone aria-hidden="true" size={22} className="rotate-[135deg]" fill="currentColor" />
-      </Link>
+      <div className="lg:hidden">
+        <DescripcionControl texto={chatAbierto ? 'Oculta el chat de la sala.' : 'Abre el chat de la sala.'}>
+          {descripcion => <Button {...descripcion} variante="secundario" className="size-11 px-0 aria-expanded:bg-hoja-suave"
+            aria-expanded={chatAbierto} aria-controls="panel-chat" onClick={() => setChatAbierto(abierto => !abierto)}>
+            <MessagesSquare aria-hidden="true" size={20} /><span className="sr-only">{chatAbierto ? 'Ocultar chat' : 'Mostrar chat'}</span>
+          </Button>}
+        </DescripcionControl>
+      </div>
+      {esAnfitrion && <div className="sm:border-l sm:border-borde-tarjeta sm:pl-3">
+        <DescripcionControl texto="Cambia el nombre de la sala o elimínala.">
+          {descripcion => <details className="relative">
+            <summary {...descripcion} className="flex size-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border-2 border-primario bg-papel text-base font-bold text-primario transition-[background-color] duration-200 hover:bg-hoja-claro motion-reduce:transition-none sm:size-auto sm:min-h-11 sm:px-3 sm:py-2 lg:px-6 [&::-webkit-details-marker]:hidden">
+              <Settings aria-hidden="true" size={20} className="shrink-0" /><span className="max-sm:sr-only">Administrar sala</span>
+            </summary>
+            <div className="zona-clara z-40 text-texto max-lg:fixed max-lg:inset-x-3 max-lg:bottom-24 max-lg:max-h-[calc(100dvh-8rem)] max-lg:overflow-y-auto lg:absolute lg:bottom-full lg:left-1/2 lg:mb-3 lg:w-[24rem] lg:-translate-x-1/2">
+              <AdministrarSala id={sala.id} nombre={nombre}
+                alActualizar={nuevo => setCambio({ id: sala.id, nombre: nuevo })}
+                alEliminar={volverAlPanelPorEliminacion} />
+            </div>
+          </details>}
+        </DescripcionControl>
+      </div>}
+      <div className="ml-1 border-l border-borde-tarjeta pl-2 sm:ml-0 sm:pl-4">
+        <DescripcionControl texto="Sales de la sala y se apagan tu cámara y tu micrófono.">
+          {descripcion => <ButtonLink {...descripcion} to="/dashboard" variante="peligro"
+            className="rounded-full! max-sm:size-11 max-sm:px-0 sm:max-lg:px-3">
+            <Phone aria-hidden="true" size={20} className="rotate-[135deg] shrink-0" fill="currentColor" />
+            <span className="max-sm:sr-only">Salir de la sala</span>
+          </ButtonLink>}
+        </DescripcionControl>
+      </div>
     </div>
   </section>
 }

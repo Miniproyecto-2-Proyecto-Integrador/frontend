@@ -1,13 +1,15 @@
-import { Users } from 'lucide-react'
+import { LoaderCircle, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { combinarParticipantes, describirRecuadro, estadoDelRecuadro, tieneVideo } from '../../services/av'
 import type { VistaAv } from '../../services/realtime/audioVideo'
 import type { EstadoConexion } from '../../services/realtime/salaTiempoReal'
+import type { Medios } from '../../types/av'
 import type { Participante } from '../../types/chat'
 import { EstadoConexionRecuadro, IndicadoresMedios } from '../av/IndicadoresMedios'
 import { ReproductorMedios } from '../av/ReproductorMedios'
 import { AvatarUsuario } from '../common/AvatarUsuario'
 import { Chip } from '../common/Chip'
+import { CopiarIdSala } from '../common/CopiarIdSala'
 
 // Una sola familia de cafés: el avatar (claro) y el nombre (papel) resaltan con contraste alto sobre todos.
 const tonos = ['bg-cafe-medio', 'bg-acento', 'bg-corteza']
@@ -27,9 +29,10 @@ function tonoDe(nombre: string) {
 // US-09: cada recuadro dice quién es y si su cámara y su micrófono están encendidos (íconos tachados y texto para el lector de pantalla)
 // y muestra cuando la conexión con esa persona está cargando o falló. La rejilla se reorganiza sola según cuántas personas hay.
 // «acciones» (por ejemplo, silenciar a los demás) se ubica a la derecha del título.
-export function ListaParticipantes({ participantes, estado, miNombre, miAvatar, compacto = false, av, acciones }: {
+export function ListaParticipantes({ participantes, estado, miNombre, miAvatar, compacto = false, av, acciones, idSala }: {
   participantes: Participante[]; estado: EstadoConexion; miNombre?: string; miAvatar?: string; compacto?: boolean; acciones?: ReactNode
-  av?: { vista: VistaAv; flujoLocal: MediaStream | null; silenciado: boolean }
+  idSala?: string
+  av?: { vista: VistaAv; flujoLocal: MediaStream | null; silenciado: boolean; medios?: Medios; capturando?: { camara: boolean; microfono: boolean } }
 }) {
   const recuadros = combinarParticipantes(participantes, av?.vista ?? null, av?.flujoLocal ?? null, miNombre)
   const n = participantes.length
@@ -48,8 +51,14 @@ export function ListaParticipantes({ participantes, estado, miNombre, miAvatar, 
       ? <p className="my-auto py-10 text-center text-papel">{estado === 'sin-conexion' ? 'No pudimos ver quién está en la sala. Cuando vuelva la conexión se actualizará.' : 'Buscando quién está en la sala…'}</p>
       : <ul aria-labelledby="titulo-participantes" tabIndex={c ? 0 : undefined}
         className={`grid min-h-0 flex-1 auto-rows-fr gap-3 ${rejilla} ${c ? 'max-lg:flex max-lg:flex-none max-lg:gap-2 max-lg:overflow-x-auto max-lg:pb-1' : ''}`}>
-        {recuadros.map(r => {
-          const { participante: p, esYo } = r
+        {recuadros.map(recuadro => {
+          const { participante: p, esYo } = recuadro
+          const r = esYo && av?.medios ? { ...recuadro, medios: av.medios, flujo: av.flujoLocal } : recuadro
+          const cargando = esYo && av?.capturando
+          const activando = cargando && [
+            cargando.camara && 'Activando cámara…',
+            cargando.microfono && 'Activando micrófono…',
+          ].filter(Boolean).join(' ')
           const estadoR = estadoDelRecuadro(r, av?.vista.fase)
           const mostrarVideo = !!r.flujo && r.medios?.camara === 'activo' && tieneVideo(r.flujo)
           const avatar = p.avatar ?? (esYo ? miAvatar : undefined)
@@ -60,8 +69,10 @@ export function ListaParticipantes({ participantes, estado, miNombre, miAvatar, 
             {mostrarVideo ? null : avatar
               ? <AvatarUsuario valor={avatar} tamano={tamano} redondo borde={c ? 'border-2 border-papel lg:border-4' : 'border-4 border-papel'} />
               : <span aria-hidden="true" className={`flex ${tamano} items-center justify-center rounded-full border-4 border-papel bg-arena font-titulo font-extrabold text-bosque ${c ? 'border-2 text-2xl lg:border-4 lg:text-6xl' : 'text-4xl sm:text-6xl'}`}>{p.nombre.slice(0, 1).toUpperCase()}</span>}
-            <EstadoConexionRecuadro estado={estadoR} compacto={c} />
-            {p.esAnfitrion && <span aria-hidden="true" className={`absolute top-3 right-3 ${c ? 'max-lg:top-1 max-lg:right-1 max-lg:*:px-2 max-lg:*:py-0 max-lg:*:text-sm' : ''}`}><Chip color="cafe">Anfitrión</Chip></span>}
+            {activando ? <span aria-hidden="true" className="absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-xl bg-papel px-2 py-1 text-sm font-bold text-texto">
+              <LoaderCircle aria-hidden="true" size={16} className="shrink-0 motion-safe:animate-spin" />{activando}
+            </span> : <EstadoConexionRecuadro estado={estadoR} compacto={c} />}
+            {p.esAnfitrion && <span aria-hidden="true" className={`absolute top-3 right-3 ${activando ? 'top-14!' : ''} ${c ? 'max-lg:top-1 max-lg:right-1 max-lg:*:px-2 max-lg:*:py-0 max-lg:*:text-sm' : ''}`}><Chip color="cafe">Anfitrión</Chip></span>}
             {/* Pie del recuadro: nombre (hasta 2 líneas) e indicadores en una fila; el nombre cede espacio, nunca se montan. */}
             <span aria-hidden="true" className={`absolute inset-x-2 bottom-2 flex items-end justify-between gap-1.5 sm:inset-x-3 sm:bottom-3 sm:gap-2 ${c ? 'max-lg:inset-x-1 max-lg:bottom-1 max-lg:gap-1' : ''}`}>
               <span className={`min-w-0 rounded-xl bg-papel px-2 py-1 text-sm text-texto sm:px-3 sm:py-1.5 sm:text-base ${c ? 'max-lg:px-2 max-lg:py-0.5 max-lg:text-sm' : ''}`}>
@@ -72,6 +83,12 @@ export function ListaParticipantes({ participantes, estado, miNombre, miAvatar, 
           </li>
         })}
       </ul>}
+    {estado === 'conectada' && n === 1 && recuadros[0]?.esYo && idSala && (
+      <div className={`mt-3 rounded-xl bg-papel p-3 text-texto ${c ? 'max-lg:hidden' : ''}`}>
+        <p>Aún no hay nadie más. Comparte el ID de la sala para que tu grupo entre.</p>
+        <CopiarIdSala id={idSala} variante="compacto" />
+      </div>
+    )}
     {estado === 'sin-conexion' && participantes.length > 0 && <p className="pt-2 text-sm text-papel">Sin conexión: la lista puede estar desactualizada.</p>}
   </section>
 }
