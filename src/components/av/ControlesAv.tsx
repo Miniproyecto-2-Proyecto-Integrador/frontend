@@ -1,7 +1,8 @@
-import { Mic, MicOff, Video, VideoOff, Volume2, VolumeX } from 'lucide-react'
+import { LoaderCircle, Mic, MicOff, Video, VideoOff, Volume2, VolumeX } from 'lucide-react'
 import type { Dispositivo } from '../../services/medios'
 import type { Medios } from '../../types/av'
 import { Button } from '../common/Button'
+import { DescripcionControl } from './DescripcionControl'
 
 // US-12: micrófono y cámara son dos opciones separadas y están apagadas al entrar; encenderlas o apagarlas nunca impide ver
 // y oír a los demás. El ícono muestra el estado (tachado = apagado) y el texto la acción. En celular son botones cuadrados de
@@ -12,19 +13,47 @@ const cuadrado = 'shrink-0 max-sm:size-11 max-sm:px-0'
 export function ControlesAv({ medios, capturando, disponible, onCamara, onMicrofono }: {
   medios: Medios; capturando: Record<Dispositivo, boolean>; disponible: boolean; onCamara: () => void; onMicrofono: () => void
 }) {
-  const microfono = medios.microfono === 'activo'
-  const camara = medios.camara === 'activo'
+  return <div role="group" aria-label="Medios propios" className="flex shrink-0 items-center gap-2">
+    <ControlMedio tipo="microfono" activo={medios.microfono === 'activo'} pendiente={capturando.microfono}
+      disponible={disponible} onAlternar={onMicrofono} />
+    <ControlMedio tipo="camara" activo={medios.camara === 'activo'} pendiente={capturando.camara}
+      disponible={disponible} onAlternar={onCamara} />
+  </div>
+}
+
+const textos = {
+  microfono: {
+    encendido: 'Silenciar micrófono', apagado: 'Activar micrófono',
+    ayudaEncendido: 'Tu micrófono está encendido. Pulsa para silenciarlo.',
+    ayudaApagado: 'Tu micrófono está apagado. Pulsa para que te escuchen.',
+    espera: 'Pidiendo permiso para el micrófono…', icono: Mic, iconoApagado: MicOff,
+  },
+  camara: {
+    encendido: 'Apagar cámara', apagado: 'Activar cámara',
+    ayudaEncendido: 'Tu cámara está encendida. Pulsa para apagarla.',
+    ayudaApagado: 'Tu cámara está apagada. Pulsa para encenderla.',
+    espera: 'Pidiendo permiso para la cámara…', icono: Video, iconoApagado: VideoOff,
+  },
+}
+
+function ControlMedio({ tipo, activo, pendiente, disponible, onAlternar }: {
+  tipo: Dispositivo; activo: boolean; pendiente: boolean; disponible: boolean; onAlternar: () => void
+}) {
+  const texto = textos[tipo]
+  const bloqueado = pendiente || (!disponible && !activo)
+  const Icono = pendiente ? LoaderCircle : activo ? texto.icono : texto.iconoApagado
+  const ayuda = pendiente ? texto.espera : bloqueado ? 'Disponible cuando se conecten el audio y el video.'
+    : activo ? texto.ayudaEncendido : texto.ayudaApagado
   return (
-    <>
-      <Button variante="secundario" className={cuadrado} onClick={onMicrofono} disabled={!disponible || capturando.microfono}>
-        {microfono ? <Mic aria-hidden="true" size={20} className="shrink-0" /> : <MicOff aria-hidden="true" size={20} className="shrink-0" />}
-        <span className="max-sm:sr-only">{microfono ? 'Silenciar micrófono' : 'Activar micrófono'}</span>
-      </Button>
-      <Button variante="secundario" className={cuadrado} onClick={onCamara} disabled={!disponible || capturando.camara}>
-        {camara ? <Video aria-hidden="true" size={20} className="shrink-0" /> : <VideoOff aria-hidden="true" size={20} className="shrink-0" />}
-        <span className="max-sm:sr-only">{camara ? 'Apagar cámara' : 'Activar cámara'}</span>
-      </Button>
-    </>
+    <DescripcionControl texto={ayuda}>
+      {descripcion => <Button {...descripcion} variante="secundario" aria-disabled={bloqueado || undefined}
+        className={`${cuadrado} sm:max-lg:px-3 aria-disabled:cursor-not-allowed aria-disabled:border-deshabilitado aria-disabled:bg-deshabilitado aria-disabled:text-texto-suave aria-disabled:translate-y-0 aria-disabled:scale-100 ${activo ? 'bg-hoja-suave! hover:bg-hoja-suave!' : ''}`}
+        onClick={() => { if (!bloqueado) onAlternar() }}>
+        <Icono aria-hidden="true" size={20} className={pendiente ? 'shrink-0 motion-safe:animate-spin' : 'shrink-0'} />
+        <span className="max-sm:sr-only">{pendiente ? 'Pidiendo permiso…' : activo ? texto.encendido : texto.apagado}</span>
+        {pendiente && <span className="sr-only">{tipo === 'camara' ? ' Cámara' : ' Micrófono'}</span>}
+      </Button>}
+    </DescripcionControl>
   )
 }
 

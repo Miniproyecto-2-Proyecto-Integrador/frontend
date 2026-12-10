@@ -107,3 +107,20 @@ test('las acciones de la lista (silenciar a los demás) van junto al título, no
   assert.doesNotMatch(html.slice(html.indexOf('<ul')), /Silenciar a los demás/)
   assert.doesNotMatch(render(), /Silenciar a los demás/)
 })
+
+test('la sala vacía ofrece copiar el ID y el recuadro propio muestra el permiso pendiente', () => {
+  const html = render({
+    participantes: presencia.slice(0, 1), idSala: 'Ab3_xY-9',
+    av: { vista: vista(), flujoLocal: null, silenciado: false, capturando: { camara: true, microfono: false } },
+  })
+  assert.match(html, /Aún no hay nadie más/)
+  assert.match(html, /Copiar ID de sala Ab3_xY-9/)
+  assert.match(tile(html, 'ana'), /Activando cámara…/)
+})
+
+test('el recuadro propio refleja el dispositivo local aunque el snapshot todavía muestre la cámara activa', () => {
+  const html = render({
+    av: { vista: vista(), flujoLocal: null, silenciado: false, medios: { camara: 'inactivo', microfono: 'activo' } },
+  })
+  assert.match(tile(html, 'ana'), /Cámara apagada\. Micrófono activo\./)
+})

@@ -26,6 +26,7 @@ export type GestorMedios = {
   alternar(tipo: Dispositivo): Promise<void>
   avisar(texto: string): void
   mediosActuales(): Medios
+  cancelarCapturas(): void
   liberar(): void
   destruir(): void
 }
@@ -40,6 +41,7 @@ export function crearGestorMedios({ controlador, envio, marcador, alCambiar, cap
 }): GestorMedios {
   let estado = ESTADO_LOCAL_INICIAL
   let destruido = false
+  let generacionCaptura = 0
   const reales: Pistas = { camara: null, microfono: null }
   const enEnvio: Pistas = { camara: marcador.camara, microfono: marcador.microfono }
 
@@ -75,10 +77,12 @@ export function crearGestorMedios({ controlador, envio, marcador, alCambiar, cap
     publicarLocal()
     declarar(tipo, valor)
   }
-  async function encender(tipo: Dispositivo) {
+  async function encender(tipo: Dispositivo, generacion: number) {
     const resultado = await capturar(tipo)
-    if ('pista' in resultado && destruido) { resultado.pista.stop(); return }
-    if (destruido) return
+    if (destruido || generacion !== generacionCaptura) {
+      if ('pista' in resultado) resultado.pista.stop()
+      return
+    }
     if (!('pista' in resultado)) {
       declarar(tipo, 'no-disponible')
       poner({ aviso: textoProblemasMedios({ [tipo]: resultado.problema }) })
@@ -90,7 +94,7 @@ export function crearGestorMedios({ controlador, envio, marcador, alCambiar, cap
     pista.addEventListener('ended', () => {
       if (destruido || reales[tipo] !== pista) return
       apagar(tipo, 'no-disponible')
-      poner({ aviso: `${SUJETO[tipo]} dejó de estar disponible. Sigues en la sala: puedes ver a los demás y usar el chat.` })
+      poner({ anuncio: '', aviso: `${SUJETO[tipo]} dejó de estar disponible. Sigues en la sala: puedes ver a los demás y usar el chat.` })
     })
     cambiarPista(tipo, pista)
     publicarLocal()
@@ -98,20 +102,32 @@ export function crearGestorMedios({ controlador, envio, marcador, alCambiar, cap
     poner({ anuncio: ANUNCIO[tipo].encendido })
   }
 
+  function cancelarCapturas() {
+    generacionCaptura += 1
+    if (estado.capturando.camara || estado.capturando.microfono) {
+      poner({ capturando: { camara: false, microfono: false } })
+    }
+  }
+
   return {
     async alternar(tipo) {
       if (destruido || estado.capturando[tipo]) return
-      poner({ aviso: '', capturando: { ...estado.capturando, [tipo]: true } })
+      const generacion = generacionCaptura
+      poner({ aviso: '', anuncio: '', capturando: { ...estado.capturando, [tipo]: true } })
       try {
-        if (reales[tipo]) { apagar(tipo, 'inactivo'); poner({ anuncio: ANUNCIO[tipo].apagado }) } else await encender(tipo)
+        if (reales[tipo]) { apagar(tipo, 'inactivo'); poner({ anuncio: ANUNCIO[tipo].apagado }) } else await encender(tipo, generacion)
       } finally {
-        poner({ capturando: { ...estado.capturando, [tipo]: false } })
+        if (!destruido && generacion === generacionCaptura) {
+          poner({ capturando: { ...estado.capturando, [tipo]: false } })
+        }
       }
     },
     avisar: texto => poner({ aviso: texto }),
     mediosActuales: () => estado.medios,
     // Sin sesión audiovisual no hay motivo para tener dispositivos encendidos: se apagan y los pares futuros parten con marcadores.
+    cancelarCapturas,
     liberar() {
+      cancelarCapturas()
       for (const tipo of TIPOS) {
         const real = reales[tipo]
         if (!real) continue
@@ -121,7 +137,7 @@ export function crearGestorMedios({ controlador, envio, marcador, alCambiar, cap
         if (marcador[tipo]) envio.addTrack(marcador[tipo])
         enEnvio[tipo] = marcador[tipo]
       }
-      poner({ medios: MEDIOS_INACTIVOS, flujoLocal: null })
+      poner({ medios: MEDIOS_INACTIVOS, flujoLocal: null, anuncio: '' })
       controlador.declararMedios(MEDIOS_INACTIVOS)
     },
     destruir() {
