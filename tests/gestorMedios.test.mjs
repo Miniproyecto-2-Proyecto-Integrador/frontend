@@ -5,14 +5,18 @@ const { crearGestorMedios, ESTADO_LOCAL_INICIAL, MEDIOS_INACTIVOS } = await impo
 
 const pista = (kind, nombre) => {
   const escuchas = {}
-  return { kind, nombre, detenida: false, stop() { this.detenida = true }, addEventListener(e, f) { escuchas[e] = f }, terminar() { escuchas.ended?.() } }
+  return { kind, nombre, readyState: 'live', detenida: false, stop() { this.detenida = true; this.readyState = 'ended' }, addEventListener(e, f) { escuchas[e] = f }, terminar() { this.readyState = 'ended'; escuchas.ended?.() } }
 }
-function montar({ marcadores = true, capturas = {}, reemplazar = true } = {}) {
+function montar({ marcadores = true, capturas = {}, reemplazar = true, capturarDisplay, reemplazarVideo } = {}) {
   const marcador = { camara: marcadores ? pista('video', 'marcador-video') : null, microfono: marcadores ? pista('audio', 'marcador-audio') : null }
   const envio = { pistas: new Set([marcador.camara, marcador.microfono].filter(Boolean)), addTrack(p) { this.pistas.add(p) }, removeTrack(p) { this.pistas.delete(p) } }
-  const llamadas = { reemplazos: [], reintentos: 0, medios: [] }
+  const llamadas = { reemplazos: [], reintentos: 0, medios: [], video: [] }
   const controlador = {
     reemplazarPista: (a, n) => { llamadas.reemplazos.push([a.nombre, n.nombre]); return reemplazar },
+    reemplazarVideo: async (a, n) => {
+      llamadas.video.push([a.nombre, n.nombre])
+      return reemplazarVideo ? reemplazarVideo(a, n) : true
+    },
     reintentar: () => { llamadas.reintentos += 1 },
     declararMedios: m => llamadas.medios.push(m),
   }
@@ -23,7 +27,7 @@ function montar({ marcadores = true, capturas = {}, reemplazar = true } = {}) {
     const r = capturas[tipo]
     return typeof r === 'function' ? r() : r ?? { pista: pista(tipo === 'camara' ? 'video' : 'audio', `real-${tipo}`) }
   }
-  const gestor = crearGestorMedios({ controlador, envio, marcador, alCambiar: e => estados.push(e), capturar, crearFlujo: pistas => ({ pistas }) })
+  const gestor = crearGestorMedios({ controlador, envio, marcador, alCambiar: e => estados.push(e), capturar, capturarDisplay, crearFlujo: pistas => ({ pistas }) })
   return { gestor, marcador, envio, llamadas, estados, solicitudes, ultimo: () => estados.at(-1) }
 }
 
@@ -157,4 +161,95 @@ test('cancelar permisos al desconectar conserva el otro dispositivo y descarta e
   await permiso
   assert.deepEqual(ultimo().medios, { camara: 'inactivo', microfono: 'activo' })
   assert.equal(ultimo().aviso, '')
+})
+
+test('compartir sustituye solo el video y restaura una cámara previamente activa', async () => {
+  const pantalla = pista('video', 'pantalla')
+  const { gestor, envio, llamadas, ultimo } = montar({ capturarDisplay: async () => ({ pista: pantalla }) })
+  await gestor.alternar('camara')
+  await gestor.alternar('microfono')
+  await gestor.iniciarPantalla()
+  assert.deepEqual(llamadas.video, [['real-camara', 'pantalla']])
+  assert.deepEqual(ultimo().pantalla.flujo.pistas, [pantalla])
+  assert.deepEqual(ultimo().medios, { camara: 'activo', microfono: 'activo', presentando: true })
+  assert.deepEqual([...envio.pistas].map(p => p.nombre).sort(), ['pantalla', 'real-microfono'])
+  await gestor.alternar('camara')
+  await gestor.alternar('microfono')
+  assert.equal(ultimo().medios.presentando, true)
+  await gestor.detenerPantalla()
+  assert.deepEqual(llamadas.video.at(-1), ['pantalla', 'real-camara'])
+  assert.equal(ultimo().medios.camara, 'activo')
+  assert.equal(pantalla.detenida, true)
+  assert.equal(ultimo().pantalla.fase, 'inactiva')
+  assert.equal(ultimo().medios.presentando, undefined)
+  assert.equal(llamadas.reintentos, 0)
+})
+
+test('ended duplica el evento sin duplicar la restauración ni encender la cámara', async () => {
+  const pantalla = pista('video', 'pantalla')
+  const { gestor, llamadas, ultimo } = montar({ capturarDisplay: async () => ({ pista: pantalla }) })
+  await gestor.iniciarPantalla()
+  pantalla.terminar()
+  pantalla.terminar()
+  await Promise.resolve()
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.deepEqual(llamadas.video, [['marcador-video', 'pantalla'], ['pantalla', 'marcador-video']])
+  assert.deepEqual(ultimo().medios, MEDIOS_INACTIVOS)
+  assert.equal(ultimo().pantalla.fase, 'inactiva')
+})
+
+test('cancelación y error de pantalla conservan las pistas y los medios', async () => {
+  for (const resultado of [{ cancelada: true }, { error: 'Permiso bloqueado' }]) {
+    const { gestor, llamadas, ultimo } = montar({ capturarDisplay: async () => resultado })
+    await gestor.alternar('camara')
+    await gestor.iniciarPantalla()
+    assert.equal(ultimo().pantalla.fase, 'cancelada' in resultado ? 'cancelada' : 'error')
+    assert.equal(ultimo().medios.camara, 'activo')
+    assert.deepEqual(llamadas.video, [])
+    assert.equal(llamadas.medios.length, 1)
+  }
+})
+
+test('solo abre un selector y libera capturas que llegan tras perder sesión', async () => {
+  let resolver
+  let solicitudes = 0
+  const { gestor, ultimo, llamadas } = montar({
+    capturarDisplay: () => { solicitudes++; return new Promise(resolve => { resolver = resolve }) },
+  })
+  const operacion = gestor.iniciarPantalla()
+  await gestor.iniciarPantalla()
+  assert.equal(solicitudes, 1)
+  gestor.limpiarPantalla()
+  const tardia = pista('video', 'tardía')
+  resolver({ pista: tardia })
+  await operacion
+  assert.equal(tardia.detenida, true)
+  assert.equal(ultimo().pantalla.fase, 'inactiva')
+  assert.deepEqual(llamadas.video, [])
+})
+
+test('perder conexión retira la pantalla activa del flujo para los pares tardíos o nuevos', async () => {
+  const pantalla = pista('video', 'pantalla')
+  const { gestor, envio, ultimo } = montar({ capturarDisplay: async () => ({ pista: pantalla }) })
+  await gestor.iniciarPantalla()
+  gestor.limpiarPantalla()
+  assert.equal(pantalla.detenida, true)
+  assert.equal(envio.pistas.has(pantalla), false)
+  assert.equal(ultimo().medios.presentando, undefined)
+  assert.equal(ultimo().pantalla.fase, 'inactiva')
+})
+
+test('si un emisor rechaza la pantalla se restaura el video sin reiniciar la llamada', async () => {
+  const pantalla = pista('video', 'pantalla')
+  const { gestor, llamadas, ultimo } = montar({
+    capturarDisplay: async () => ({ pista: pantalla }),
+    reemplazarVideo: (_anterior, nueva) => nueva !== pantalla,
+  })
+  await gestor.iniciarPantalla()
+  assert.deepEqual(llamadas.video, [['marcador-video', 'pantalla'], ['pantalla', 'marcador-video']])
+  assert.equal(llamadas.reintentos, 0)
+  assert.equal(ultimo().pantalla.fase, 'error')
+  assert.equal(ultimo().medios.presentando, undefined)
+  assert.equal(pantalla.detenida, true)
 })

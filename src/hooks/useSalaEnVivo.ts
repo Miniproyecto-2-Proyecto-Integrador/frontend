@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useAuth } from '../context/auth'
-import { SIN_CONEXION_CHAT, fusionarMensajes, textoAnuncioMensaje, textoPresencia } from '../services/chat'
+import { CHAT_INICIAL, SIN_CONEXION_CHAT, actualizarChat, textoAnuncioMensaje, textoPresencia } from '../services/chat'
 import { conectarSala } from '../services/realtime/salaTiempoReal'
 import type { ConexionSala, EstadoConexion, EventosSala, SocketSala } from '../services/realtime/salaTiempoReal'
 import type { Mensaje, Participante } from '../types/chat'
@@ -14,7 +14,7 @@ export function useSalaEnVivo(idSala: string | undefined, eventos: Pick<EventosS
   const { usuario, perfil } = useAuth()
   const [conexion, setConexion] = useState<{ estado: EstadoConexion; mensaje: string }>({ estado: 'conectando', mensaje: '' })
   const [participantes, setParticipantes] = useState<Participante[]>([])
-  const [mensajes, setMensajes] = useState<Mensaje[]>([])
+  const [chat, actualizar] = useReducer(actualizarChat, CHAT_INICIAL)
   const [anuncios, setAnuncios] = useState<Anuncio[]>([])
   // US-12: la conexión de la sala se comparte con el audio y video; no se crea otra.
   const [socket, setSocket] = useState<SocketSala | null>(null)
@@ -47,7 +47,7 @@ export function useSalaEnVivo(idSala: string | undefined, eventos: Pick<EventosS
           if (cambio && cambio.nombre !== miNombre.current) anunciar(textoPresencia(cambio))
         },
         alMensaje: mensaje => {
-          setMensajes(previos => fusionarMensajes(previos, [mensaje]))
+          actualizar({ tipo: 'recibir', mensaje })
           if (!mensaje.esPropio) anunciar(textoAnuncioMensaje(mensaje))
         },
       },
@@ -61,13 +61,17 @@ export function useSalaEnVivo(idSala: string | undefined, eventos: Pick<EventosS
     const actual = enlace.current
     if (!actual) throw new Error(SIN_CONEXION_CHAT)
     const mensaje = await actual.enviarMensaje(texto)
-    setMensajes(previos => fusionarMensajes(previos, [mensaje]))
+    actualizar({ tipo: 'incorporar', mensajes: [mensaje] })
     anunciar('Mensaje enviado.')
     return mensaje
   }, [anunciar])
 
   // US-11: el historial que entrega la API se une a los mensajes en vivo sin duplicar y sin anunciarse.
-  const incorporarMensajes = useCallback((nuevos: Mensaje[]) => setMensajes(previos => fusionarMensajes(previos, nuevos)), [])
+  const incorporarMensajes = useCallback((nuevos: Mensaje[]) => actualizar({ tipo: 'incorporar', mensajes: nuevos }), [])
 
-  return { ...conexion, participantes, mensajes, anuncios, socket, enviarMensaje, incorporarMensajes }
+  return {
+    ...conexion, participantes, mensajes: chat.mensajes, anuncios, socket, enviarMensaje, incorporarMensajes,
+    chatAbierto: chat.abierto, sinLeer: chat.sinLeer,
+    alternarChat: () => actualizar({ tipo: 'alternar' }), cerrarChat: () => actualizar({ tipo: 'cerrar' }),
+  }
 }

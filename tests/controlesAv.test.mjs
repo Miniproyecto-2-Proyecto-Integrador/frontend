@@ -18,8 +18,8 @@ test('la barra tiene micrófono y cámara, en ese orden, y nada más', () => {
 })
 test('en celular son botones cuadrados de solo ícono y el texto queda para el lector de pantalla', () => {
   for (const boton of botones(controles())) {
-    assert.match(boton, /max-sm:size-11/); assert.match(boton, /max-sm:px-0/); assert.match(boton, /shrink-0/)
-    assert.match(boton, /<svg[^>]*aria-hidden="true"/); assert.match(boton, /<span class="max-sm:sr-only">/)
+    assert.match(boton, /max-lg:size-11/); assert.match(boton, /max-lg:px-0/); assert.match(boton, /shrink-0/)
+    assert.match(boton, /<svg[^>]*aria-hidden="true"/); assert.match(boton, /<span class="max-lg:sr-only">/)
   }
 })
 test('el ícono y el texto cambian con el estado: tachado y «Activar» si está apagado', () => {
@@ -72,4 +72,27 @@ test('los avisos distinguen permiso pendiente, éxito y fallo de sincronización
   assert.match(avisos({ camara: false, microfono: true }), /Pidiendo permiso para el micrófono…/)
   assert.match(avisos(sin, 'Cámara activada.'), /bg-exito-fondo.*Cámara activada/)
   assert.match(avisos(sin, '', true), /Volver a sincronizar/)
+})
+
+test('compartir pantalla ofrece nombres y descripciones según capacidad y estado', async () => {
+  const { ControlPantalla } = await import('../src/components/av/ControlesPantalla.tsx')
+  const control = (fase, bloqueo) => renderToStaticMarkup(createElement(ControlPantalla, {
+    pantalla: { fase, flujo: null, aviso: '' }, bloqueo, iniciar() {}, detener() {},
+  }))
+  assert.match(control('inactiva'), /Compartir pantalla/)
+  assert.doesNotMatch(control('inactiva'), /aria-disabled="true"/)
+  assert.match(control('activa'), /Dejar de compartir/)
+  const bloqueado = control('inactiva', 'Este navegador no permite iniciar una captura.')
+  assert.match(bloqueado, /aria-disabled="true"/)
+  assert.match(bloqueado, /aria-describedby="[^"]+"/)
+  assert.match(bloqueado, /no permite iniciar una captura/)
+  assert.match(control('eligiendo'), /aria-disabled="true"/)
+})
+
+test('confirmar la salida mientras se presenta tiene nombre, descripción y Cancelar como primera acción', async () => {
+  const { DialogoSalirPresentando } = await import('../src/components/salas/DialogoSalirPresentando.tsx')
+  const html = renderToStaticMarkup(createElement(DialogoSalirPresentando, { cancelar() {}, confirmar() {} }))
+  assert.match(html, /<dialog[^>]*aria-labelledby="salir-sala-titulo"[^>]*aria-describedby="salir-sala-detalle"/)
+  assert.match(botones(html)[0], /Cancelar/)
+  assert.match(botones(html)[1], /Salir de la sala/)
 })

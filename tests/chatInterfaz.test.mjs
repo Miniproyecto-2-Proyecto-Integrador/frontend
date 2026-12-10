@@ -59,3 +59,49 @@ test('los anuncios van en una región de estado educada y oculta a la vista', ()
   assert.match(html, /role="status" aria-live="polite"[^>]*class="sr-only"/)
   assert.match(html, /<p>luis entró a la sala\.<\/p><p>luis escribió: hola<\/p>/)
 })
+
+test('el panel plegado sale de la cuadrícula pero conserva el historial y el formulario en el HTML', async () => {
+  const { DistribucionSala } = await import('../src/components/salas/DistribucionSala.tsx')
+  const mostrar = abierto => renderToStaticMarkup(createElement(DistribucionSala, {
+    chatAbierto: abierto, escenario: createElement('div', null, 'Escenario'),
+    chat: createElement(ChatSala, { abierto, cerrar() {}, historial, mensajes, estado: 'conectada', enviar: async () => {} }),
+  }))
+  const cerrado = mostrar(false)
+  const abierto = mostrar(true)
+  assert.match(cerrado, /id="panel-chat" hidden=""/)
+  assert.match(cerrado, /grid-cols-1 grid-rows-1/)
+  assert.doesNotMatch(abierto, /id="panel-chat" hidden/)
+  assert.match(abierto, /lg:grid-cols-/)
+  for (const html of [cerrado, abierto]) {
+    assert.match(html, /Hola, ¿empezamos\?/)
+    assert.match(html, /<textarea id="mensaje-chat"/)
+    assert.match(html, /aria-label="Cerrar chat"/)
+  }
+})
+
+test('el control de chat comunica su estado y cuenta únicamente pendientes al estar plegado', async () => {
+  const { ControlChat } = await import('../src/components/chat/ControlChat.tsx')
+  const boton = abierto => renderToStaticMarkup(createElement(ControlChat, { abierto, sinLeer: 3, alternar() {} }))
+  assert.match(boton(false), /aria-label="Abrir chat, 3 mensajes sin leer"/)
+  assert.match(boton(false), /aria-expanded="false" aria-controls="panel-chat"/)
+  assert.match(boton(true), /aria-label="Cerrar chat" aria-expanded="true"/)
+  assert.doesNotMatch(boton(true), /mensajes sin leer/)
+})
+
+test('leer y plegar conserva el historial e ignora duplicados y mensajes propios', async () => {
+  const { CHAT_INICIAL, actualizarChat } = await import('../src/services/chat.ts')
+  assert.equal(CHAT_INICIAL.abierto, false)
+  const reducir = (estado, ...acciones) => acciones.reduce(actualizarChat, estado)
+  const remoto = mensajes[0]; const propio = mensajes[1]
+  const atrasado = { ...remoto, id: 'anterior', creadoEn: '2026-11-23T14:00:00.000Z' }
+  const recibir = mensaje => ({ tipo: 'recibir', mensaje })
+  const plegado = reducir(CHAT_INICIAL, recibir(remoto), recibir(remoto), recibir(propio), { tipo: 'incorporar', mensajes: [atrasado, remoto] })
+  assert.equal(plegado.sinLeer, 1)
+  assert.equal(plegado.mensajes.length, 3)
+  const abierto = reducir(plegado, { tipo: 'alternar' }, recibir({ ...remoto, id: 'nuevo' }))
+  assert.equal(abierto.sinLeer, 0)
+  assert.equal(abierto.abierto, true)
+  const cerrado = reducir(abierto, { tipo: 'cerrar' }, recibir({ ...remoto, id: 'otro' }))
+  assert.equal(cerrado.sinLeer, 1)
+  assert.equal(cerrado.mensajes.length, 5)
+})

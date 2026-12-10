@@ -1,7 +1,7 @@
 // US-12 / TS-03: contrato audiovisual de backend-realtime (commit 2821934, src/Salas/Domain/contratoAv.ts).
 // Es la misma forma que viaja por Socket.IO: no se agregan ni se renombran campos.
 export type EstadoDispositivo = 'activo' | 'inactivo' | 'no-disponible'
-export type Medios = { camara: EstadoDispositivo; microfono: EstadoDispositivo }
+export type Medios = { camara: EstadoDispositivo; microfono: EstadoDispositivo; presentando?: boolean }
 export type ParticipanteAv = { participanteId: string; conexionAvId: string; nombre: string; esAnfitrion: boolean; avatar?: string; medios: Medios }
 export type ParAv = { parId: string; remotoAvId: string; iniciadorAvId: string }
 export type EstadoSalaAv = { salaId: string; paraAvId: string; revision: number; participantes: ParticipanteAv[]; pares: ParAv[] }

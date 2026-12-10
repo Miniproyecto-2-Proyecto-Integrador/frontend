@@ -20,6 +20,7 @@ export type PeerAv = {
   destroy(): void
   // Cambia la pista de un emisor que ya existe: no renegocia, así que el servidor no ve nada.
   replaceTrack(anterior: MediaStreamTrack, nueva: MediaStreamTrack | null, flujo: MediaStream): void
+  reemplazarVideo?(anterior: MediaStreamTrack, nueva: MediaStreamTrack, flujo: MediaStream): Promise<void>
   on(evento: string, manejador: (...argumentos: any[]) => void): unknown // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 export type FabricaPeer = (opciones: { initiator: boolean; stream?: MediaStream; config: { iceServers: ServidorIce[] } }) => PeerAv
@@ -31,6 +32,7 @@ export type ControladorAv = {
   reintentarMedios(): void
   // Cambia una pista en todos los pares sanos. Devuelve false si alguno no pudo (hay que reconstruir la sesión).
   reemplazarPista(anterior: MediaStreamTrack, nueva: MediaStreamTrack): boolean
+  reemplazarVideo(anterior: MediaStreamTrack, nueva: MediaStreamTrack): Promise<boolean>
   reintentar(): void
   alSalaConfirmada(): void
   alPerderConexion(): void
@@ -62,7 +64,7 @@ const MAX_COLA_TOTAL = 64
 const CODIGOS_TERMINALES: CodigoAv[] = ['AUTENTICACION_REQUERIDA', 'SESION_EXPIRADA', 'FUERA_DE_SALA', 'SALA_NO_DISPONIBLE']
 
 const mismosMedios = (a: Medios | undefined, b: Medios) =>
-  a?.camara === b.camara && a.microfono === b.microfono
+  a?.camara === b.camara && a.microfono === b.microfono && !!a.presentando === !!b.presentando
 
 const M = {
   sinConexion: 'Sin conexión con el servidor. Cuando vuelva, conectaremos tu cámara y tu micrófono.',
@@ -433,6 +435,22 @@ export function crearControladorAv({
         try { entrada.peer.replaceTrack(anterior, nueva, flujo) } catch { completo = false }
       }
       return completo
+    },
+    async reemplazarVideo(anterior, nueva) {
+      const flujo = deseado?.flujo
+      if (!flujo || !conexionAvId || !socket.connected) return false
+      const gen = generacion
+      const cambios = [...pares.values()].filter(entrada => !entrada.cerrado && entrada.estado !== 'fallido')
+        .map(async entrada => {
+          try {
+            if (entrada.peer.reemplazarVideo) await entrada.peer.reemplazarVideo(anterior, nueva, flujo)
+            else entrada.peer.replaceTrack(anterior, nueva, flujo)
+            return true
+          } catch {
+            return entrada.cerrado || entrada.estado === 'fallido'
+          }
+        })
+      return (await Promise.all(cambios)).every(Boolean) && gen === generacion
     },
     reintentar() {
       if (destruido || !deseado) return

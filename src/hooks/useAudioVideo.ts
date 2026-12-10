@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { crearGestorMedios, ESTADO_LOCAL_INICIAL } from '../services/gestorMedios'
 import type { EstadoLocal, GestorMedios } from '../services/gestorMedios'
-import { crearPistasMarcador } from '../services/medios'
+import { admitePantalla, crearPistasMarcador } from '../services/medios'
 import { crearControladorAv, VISTA_AV_INICIAL } from '../services/realtime/audioVideo'
 import type { ControladorAv, FabricaPeer, VistaAv } from '../services/realtime/audioVideo'
 import { cargarFabricaPeer } from '../services/realtime/peerSimple'
@@ -13,6 +13,7 @@ import type { EstadoConexion, SocketSala } from '../services/realtime/salaTiempo
 export function useAudioVideo({ socket, idSala, estado }: { socket: SocketSala | null; idSala: string | undefined; estado: EstadoConexion }) {
   const [vista, setVista] = useState<VistaAv>(VISTA_AV_INICIAL)
   const [local, setLocal] = useState<EstadoLocal>(ESTADO_LOCAL_INICIAL)
+  const [videoDisponible, setVideoDisponible] = useState(false)
   const [silenciado, setSilenciado] = useState(false)
   const controlador = useRef<ControladorAv | null>(null)
   const gestor = useRef<GestorMedios | null>(null)
@@ -26,7 +27,12 @@ export function useAudioVideo({ socket, idSala, estado }: { socket: SocketSala |
       socket, salaId: idSala,
       crearPeer: opciones => { if (!fabrica.current) throw new Error('simple-peer no está cargado'); return fabrica.current(opciones) },
       // Sin sesión audiovisual (error o sala eliminada) se apagan la cámara y el micrófono.
-      alCambiar: siguiente => { setVista(siguiente); if (siguiente.fase === 'error' || siguiente.fase === 'apagado') nuevoGestor.liberar() },
+      alCambiar: siguiente => {
+        setVista(siguiente)
+        setVideoDisponible(nuevoGestor.puedeCompartir())
+        if (siguiente.fase === 'error' || siguiente.fase === 'apagado') nuevoGestor.liberar()
+        else if (siguiente.fase === 'conectando') nuevoGestor.limpiarPantalla()
+      },
     })
     const nuevoGestor = crearGestorMedios({ controlador: nuevoControlador, envio, marcador, alCambiar: setLocal })
     controlador.current = nuevoControlador
@@ -52,14 +58,17 @@ export function useAudioVideo({ socket, idSala, estado }: { socket: SocketSala |
     else {
       gestor.current?.cancelarCapturas()
       controlador.current?.alPerderConexion()
+      gestor.current?.limpiarPantalla()
     }
   }, [estado, socket])
 
+  const iniciarPantalla = useCallback(() => { void gestor.current?.iniciarPantalla() }, [])
+  const detenerPantalla = useCallback(() => { void gestor.current?.detenerPantalla() }, [])
   const alternarCamara = useCallback(() => { void gestor.current?.alternar('camara') }, [])
   const alternarMicrofono = useCallback(() => { void gestor.current?.alternar('microfono') }, [])
   const reintentar = useCallback(() => controlador.current?.reintentar(), [])
   const reintentarMedios = useCallback(() => controlador.current?.reintentarMedios(), [])
   const alternarSilencio = useCallback(() => setSilenciado(previo => !previo), [])
 
-  return { vista, ...local, silenciado, disponible: estado === 'conectada' && vista.fase === 'activo', alternarCamara, alternarMicrofono, reintentar, reintentarMedios, alternarSilencio }
+  return { vista, ...local, silenciado, admitePantalla: admitePantalla(), videoDisponible, iniciarPantalla, detenerPantalla, disponible: estado === 'conectada' && vista.fase === 'activo', alternarCamara, alternarMicrofono, reintentar, reintentarMedios, alternarSilencio }
 }
