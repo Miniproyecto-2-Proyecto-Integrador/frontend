@@ -99,7 +99,7 @@ function SalaAbierta({ id }: { id: string | undefined }) {
   }
   const contenidoSalir = <>
     <Phone aria-hidden="true" size={20} className="rotate-[135deg] shrink-0" fill="currentColor" />
-    <span className="max-lg:sr-only">Salir de la sala</span>
+    <span className="sr-only">Salir de la sala</span>
   </>
   return <section className="zona-oscura relative isolate flex h-dvh flex-col gap-2 overflow-hidden bg-cafesito p-2 text-papel sm:gap-3 sm:p-4">
     <FondoSala />
@@ -149,6 +149,18 @@ function SalaAbierta({ id }: { id: string | undefined }) {
         <ControlPantalla pantalla={av.pantalla} bloqueo={bloqueoPantalla} iniciar={av.iniciarPantalla} detener={av.detenerPantalla} botonRef={botonPantalla} />
       </ControlesAv>
       <ControlChat abierto={chatAbierto} sinLeer={sinLeer} alternar={alternarChat} botonRef={botonChat} />
+      <div className="ml-1 border-l border-borde-tarjeta pl-2 max-[23rem]:pl-1 sm:ml-0 sm:pl-4">
+        <DescripcionControl texto="Sales de la sala y se apagan tu cámara y tu micrófono.">
+          {descripcion => compartiendo
+            ? <Button {...descripcion} ref={botonSalir} variante="peligro" aria-haspopup="dialog"
+              className="size-11! rounded-full! px-0!" onClick={() => setConfirmarSalida(true)}>
+              {contenidoSalir}
+            </Button>
+            : <ButtonLink {...descripcion} ref={enlaceSalir} to="/dashboard" variante="peligro" className="size-11! rounded-full! px-0!">
+              {contenidoSalir}
+            </ButtonLink>}
+        </DescripcionControl>
+      </div>
       {esAnfitrion && <div className="sm:border-l sm:border-borde-tarjeta sm:pl-3">
         <DescripcionControl texto="Cambia el nombre de la sala o elimínala.">
           {descripcion => <details className="relative">
@@ -163,18 +175,6 @@ function SalaAbierta({ id }: { id: string | undefined }) {
           </details>}
         </DescripcionControl>
       </div>}
-      <div className="ml-1 border-l border-borde-tarjeta pl-2 max-[23rem]:pl-1 sm:ml-0 sm:pl-4">
-        <DescripcionControl texto="Sales de la sala y se apagan tu cámara y tu micrófono.">
-          {descripcion => compartiendo
-            ? <Button {...descripcion} ref={botonSalir} variante="peligro" aria-haspopup="dialog"
-              className="rounded-full! max-lg:size-11 max-lg:px-0" onClick={() => setConfirmarSalida(true)}>
-              {contenidoSalir}
-            </Button>
-            : <ButtonLink {...descripcion} ref={enlaceSalir} to="/dashboard" variante="peligro" className="rounded-full! max-lg:size-11 max-lg:px-0">
-              {contenidoSalir}
-            </ButtonLink>}
-        </DescripcionControl>
-      </div>
     </div>
     {confirmarSalida && <DialogoSalirPresentando
       cancelar={() => { setConfirmarSalida(false); requestAnimationFrame(() => (botonSalir.current ?? enlaceSalir.current)?.focus()) }}

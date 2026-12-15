@@ -16,10 +16,10 @@ export function ControlPantalla({ pantalla, bloqueo, iniciar, detener, botonRef 
     : activa ? 'Deja de mostrar tu pantalla. Tu cámara vuelve si estaba encendida.' : bloqueo ?? 'Muestra tu pantalla a todos en la sala.'
   return <DescripcionControl texto={ayuda}>
     {descripcion => <Button {...descripcion} ref={botonRef} variante="secundario" aria-disabled={deshabilitado || undefined}
-      className={`shrink-0 max-lg:size-11 max-lg:px-0 aria-disabled:cursor-not-allowed aria-disabled:border-deshabilitado aria-disabled:bg-deshabilitado aria-disabled:text-texto-suave aria-disabled:translate-y-0 aria-disabled:scale-100 ${activa ? 'bg-hoja-suave! hover:bg-hoja-suave!' : ''}`}
+      className={`size-11 shrink-0 px-0 aria-disabled:cursor-not-allowed aria-disabled:border-deshabilitado aria-disabled:bg-deshabilitado aria-disabled:text-texto-suave aria-disabled:translate-y-0 aria-disabled:scale-100 ${activa ? 'bg-hoja-suave! hover:bg-hoja-suave!' : ''}`}
       onClick={() => { if (!deshabilitado) (activa ? detener : iniciar)() }}>
       <Icono aria-hidden="true" size={20} className={pendiente ? 'shrink-0 motion-safe:animate-spin' : 'shrink-0'} />
-      <span className="max-lg:sr-only">{activa ? 'Dejar de compartir' : 'Compartir pantalla'}</span>
+      <span className="sr-only">{activa ? 'Dejar de compartir' : 'Compartir pantalla'}</span>
     </Button>}
   </DescripcionControl>
 }
