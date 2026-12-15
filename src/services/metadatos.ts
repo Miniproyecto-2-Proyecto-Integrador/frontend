@@ -20,7 +20,7 @@ const paginas: Record<string, MetadatosPagina> = {
   '/dashboard': pagina('Salas', 'Accede a tus salas de estudio en TertuliApp.'),
   '/perfil': pagina('Mi perfil', 'Consulta y actualiza tus datos personales en TertuliApp.'),
   '/base-tecnica': pagina('Base técnica', 'Pantalla de comprobación técnica de la conexión de TertuliApp con su servidor.'),
-  // Ambas páginas siguen siendo provisionales: revisar la política cuando tengan contenido público definitivo.
+  // Ayuda y Accesibilidad permanecen fuera del índice según la política SEO actual.
   '/ayuda': pagina('Ayuda', 'Información de ayuda de TertuliApp.'),
   '/accesibilidad': pagina('Declaración de accesibilidad', 'Información sobre accesibilidad de TertuliApp.'),
 }

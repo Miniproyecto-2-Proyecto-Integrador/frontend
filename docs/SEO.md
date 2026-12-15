@@ -51,9 +51,9 @@ las instrucciones de exclusión, sin reemplazar las protecciones de autenticaci�
 | /ayuda y /accesibilidad | noindex, follow | noindex, follow |
 | Desconocidas | noindex | Sin cabecera general para rutas desconocidas |
 
-Ayuda y Accesibilidad continúan usando PaginaPendiente, por lo que todavía no
-tienen contenido público adecuado para indexación. Cuando esté aprobado ese
-contenido habrá que actualizar tanto el mapa de metadatos como sus cabeceras.
+Ayuda ya incluye guías de uso y correos de contacto, pero conserva noindex.
+Accesibilidad continúa pendiente. Si se decide indexar alguna de estas páginas,
+habrá que actualizar tanto el mapa de metadatos como sus cabeceras.
 Las rutas no reconocidas nunca heredan index por defecto en el mapa.
 Se admiten las mayúsculas y la barra final de las rutas conocidas para seguir el
 comportamiento de React Router. Los parámetros de consulta no se usan para
