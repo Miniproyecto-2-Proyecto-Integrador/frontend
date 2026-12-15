@@ -12,7 +12,6 @@ import { EstadoConexionRecuadro, IndicadoresMedios } from '../av/IndicadoresMedi
 import { ReproductorMedios } from '../av/ReproductorMedios'
 import { AvatarUsuario } from '../common/AvatarUsuario'
 import { Chip } from '../common/Chip'
-import { CopiarIdSala } from '../common/CopiarIdSala'
 
 // Una sola familia de cafés: el avatar (claro) y el nombre (papel) resaltan con contraste alto sobre todos.
 const tonos = ['bg-cafe-medio', 'bg-acento', 'bg-corteza']
@@ -30,15 +29,14 @@ function tonoDe(nombre: string) {
 // US-09: cada recuadro dice quién es y si su cámara y su micrófono están encendidos (íconos tachados y texto para el lector de pantalla)
 // y muestra cuando la conexión con esa persona está cargando o falló. La rejilla se reorganiza sola según cuántas personas hay.
 // «acciones» (por ejemplo, silenciar a los demás) se ubica a la derecha del título.
-export function ListaParticipantes({ participantes, estado, miNombre, miAvatar, compacto = false, av, acciones, idSala, presentando = false }: {
+export function ListaParticipantes({ participantes, estado, miNombre, miAvatar, compacto = false, av, acciones, presentando = false }: {
   participantes: Participante[]; estado: EstadoConexion; miNombre?: string; miAvatar?: string; compacto?: boolean; acciones?: ReactNode
-  idSala?: string; presentando?: boolean
+  presentando?: boolean
   av?: { vista: VistaAv; flujoLocal: MediaStream | null; silenciado: boolean; registrarBloqueo?: RegistrarBloqueoAudio; medios?: Medios; capturando?: { camara: boolean; microfono: boolean } }
 }) {
   const recuadros = combinarParticipantes(participantes, av?.vista ?? null, av?.flujoLocal ?? null, miNombre)
   const n = participantes.length
-  const salaVacia = estado === 'conectada' && n === 1 && !!recuadros[0]?.esYo && !!idSala
-  const { contenedor, aviso, ancho, alto, lateral } = useEspacioParticipantes(salaVacia)
+  const { contenedor, ancho, alto, lateral } = useEspacioParticipantes()
   const ajustada = distribuirParticipantes(n, ancho, alto, presentando ? lateral ? 'columna' : 'debajo' : 'normal')
   const filas = ajustada ? Math.ceil(n / ajustada.columnas) : 0
   const desplazable = ajustada && (!presentando || lateral) && filas * ajustada.alto + (filas - 1) * SEPARACION_TARJETAS > alto
@@ -102,12 +100,6 @@ export function ListaParticipantes({ participantes, estado, miNombre, miAvatar, 
           </li>
         })}
       </ul>}
-    {salaVacia && idSala && <div ref={aviso} className="shrink-0 pt-2">
-      <div className="rounded-xl bg-papel px-3 py-2 text-texto">
-        <p>Aún no hay nadie más. Comparte el ID de la sala para que tu grupo entre.</p>
-        <CopiarIdSala id={idSala} variante="compacto" />
-      </div>
-    </div>}
     </div>
     {estado === 'sin-conexion' && participantes.length > 0 && <p className="pt-2 text-sm text-papel">Sin conexión: la lista puede estar desactualizada.</p>}
   </section>
