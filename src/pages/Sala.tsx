@@ -90,11 +90,11 @@ function SalaAbierta({ id }: { id: string | undefined }) {
   const volverAMisSalas = <ButtonLink to="/dashboard" variante="secundario">Volver a mis salas</ButtonLink>
   if (cargando || error || !sala) {
     return <section className="mx-auto max-w-3xl px-4 py-10">
-      {volverAMisSalas}
       {cargando ? <><h1 className="mt-8 text-center">Abriendo la sala</h1><Cargando variante="pagina" detalle="Estamos abriendo la sala." /></>
         : <><h1 className="mt-8">{sinReintento ? 'Sala no disponible' : 'No pudimos abrir la sala'}</h1><div className="mt-6">{sinReintento
           ? <div role="alert" className="rounded-2xl bg-error-fondo p-4 text-error">{error}</div>
           : <MensajeError mensaje={error} onReintentar={reintentar} />}</div></>}
+      <div className="mt-6 flex justify-center">{volverAMisSalas}</div>
     </section>
   }
   const contenidoSalir = <>
