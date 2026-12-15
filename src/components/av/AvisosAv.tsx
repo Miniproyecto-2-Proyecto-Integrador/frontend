@@ -1,7 +1,7 @@
 import { LoaderCircle } from 'lucide-react'
 import type { VistaAv } from '../../services/realtime/audioVideo'
 import { Button } from '../common/Button'
-import { MensajeAviso, MensajeError, MensajeExito } from '../common/Estados'
+import { MensajeAviso, MensajeError, MensajeExito, MensajeTemporal } from '../common/Estados'
 
 // US-12: mensajes del audio y video. Siempre aclaran que el chat sigue disponible; nunca bloquean la sala.
 export function AvisosAv({ vista, aviso, anuncio, capturando, onReintentar, onReintentarMedios }: {
@@ -29,20 +29,24 @@ export function AvisosAv({ vista, aviso, anuncio, capturando, onReintentar, onRe
         </div>
       </div>}
       {camaraActivada && <MensajeExito>{anuncio}</MensajeExito>}
-      {aviso && <MensajeAviso>{aviso}</MensajeAviso>}
-      {vista.mediosSinConfirmar && <div className="flex flex-wrap items-center gap-2">
-        <MensajeAviso>No pudimos confirmar el estado de tus medios para los demás participantes.</MensajeAviso>
-        <Button variante="secundario" onClick={onReintentarMedios}>Volver a sincronizar</Button>
-      </div>}
+      {aviso && <MensajeTemporal key={aviso}><MensajeAviso>{aviso}</MensajeAviso></MensajeTemporal>}
+      {vista.mediosSinConfirmar && <MensajeTemporal key="medios-sin-confirmar">
+        <div className="flex flex-wrap items-center gap-2">
+          <MensajeAviso>No pudimos confirmar el estado de tus medios para los demás participantes.</MensajeAviso>
+          <Button variante="secundario" onClick={onReintentarMedios}>Volver a sincronizar</Button>
+        </div>
+      </MensajeTemporal>}
       {vista.fase === 'conectando' && vista.mensaje && <MensajeAviso>{vista.mensaje}</MensajeAviso>}
-      {vista.fase === 'error' && <MensajeError mensaje={`${vista.mensaje} Tu cámara y tu micrófono quedaron apagados. Sigues en la sala y puedes usar el chat.`} onReintentar={onReintentar} />}
+      {vista.fase === 'error' && <MensajeTemporal key={vista.mensaje}><MensajeError mensaje={`${vista.mensaje} Tu cámara y tu micrófono quedaron apagados. Sigues en la sala y puedes usar el chat.`} onReintentar={onReintentar} /></MensajeTemporal>}
       {vista.fase === 'activo' && fallidos > 0 && (
+        <MensajeTemporal key={`participantes-fallidos-${fallidos}`}>
         <div className="flex flex-wrap items-center gap-3">
           <MensajeAviso>
             {fallidos === 1 ? 'No pudimos conectar con un participante.' : `No pudimos conectar con ${fallidos} participantes.`} Puedes seguir usando el chat.
           </MensajeAviso>
           <Button variante="secundario" onClick={onReintentar}>Reintentar</Button>
         </div>
+        </MensajeTemporal>
       )}
     </>
   )

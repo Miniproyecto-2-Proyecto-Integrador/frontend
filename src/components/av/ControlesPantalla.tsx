@@ -2,7 +2,7 @@ import { LoaderCircle, ScreenShare, ScreenShareOff, TriangleAlert } from 'lucide
 import type { Ref } from 'react'
 import type { EstadoPantalla } from '../../services/gestorMedios'
 import { Button } from '../common/Button'
-import { MensajeAviso } from '../common/Estados'
+import { MensajeAviso, MensajeTemporal } from '../common/Estados'
 import { DescripcionControl } from './DescripcionControl'
 
 export function ControlPantalla({ pantalla, bloqueo, iniciar, detener, botonRef }: {
@@ -35,7 +35,7 @@ export function AvisosPantalla({ pantalla, incompatibilidad, reintentar, restaur
     </MensajeAviso>}
     {pantalla.fase === 'conectando' && <MensajeAviso>Conectando la pantalla compartida…</MensajeAviso>}
     {pantalla.fase === 'deteniendo' && <MensajeAviso>Dejando de compartir la pantalla…</MensajeAviso>}
-    {(pantalla.fase === 'error' || pantalla.fase === 'error-restauracion') && <div className="flex items-start gap-3 rounded-2xl bg-error-fondo p-3 text-error">
+    {(pantalla.fase === 'error' || pantalla.fase === 'error-restauracion') && <MensajeTemporal key={`${pantalla.fase}-${pantalla.aviso}`}><div className="flex items-start gap-3 rounded-2xl bg-error-fondo p-3 text-error">
       <TriangleAlert aria-hidden="true" size={24} className="shrink-0" />
       <div>
         <div role="alert"><p className="font-bold">{pantalla.fase === 'error-restauracion' ? 'No se pudo restaurar el video' : 'No se pudo compartir tu pantalla'}</p><p>{pantalla.aviso}</p></div>
@@ -43,7 +43,7 @@ export function AvisosPantalla({ pantalla, incompatibilidad, reintentar, restaur
           ? <Button variante="secundario" className="mt-2" onClick={restaurar}>Reintentar la conexión</Button>
           : <Button variante="secundario" className="mt-2" disabled={!!bloqueo} onClick={reintentar}>Reintentar</Button>}
       </div>
-    </div>}
+    </div></MensajeTemporal>}
     {pantalla.fase === 'activa' && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-hoja-suave px-3 py-1.5 text-bosque">
       <div>
         <h2 className="text-lg">Estás presentando</h2>
