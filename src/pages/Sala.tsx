@@ -90,32 +90,29 @@ function SalaAbierta({ id }: { id: string | undefined }) {
   const volverAMisSalas = <ButtonLink to="/dashboard" variante="secundario">Volver a mis salas</ButtonLink>
   if (cargando || error || !sala) {
     return <section className="mx-auto max-w-3xl px-4 py-10">
-      {volverAMisSalas}
       {cargando ? <><h1 className="mt-8 text-center">Abriendo la sala</h1><Cargando variante="pagina" detalle="Estamos abriendo la sala." /></>
         : <><h1 className="mt-8">{sinReintento ? 'Sala no disponible' : 'No pudimos abrir la sala'}</h1><div className="mt-6">{sinReintento
           ? <div role="alert" className="rounded-2xl bg-error-fondo p-4 text-error">{error}</div>
           : <MensajeError mensaje={error} onReintentar={reintentar} />}</div></>}
+      <div className="mt-6 flex justify-center">{volverAMisSalas}</div>
     </section>
   }
   const contenidoSalir = <>
     <Phone aria-hidden="true" size={20} className="rotate-[135deg] shrink-0" fill="currentColor" />
-    <span className="max-lg:sr-only">Salir de la sala</span>
+    <span className="sr-only">Salir de la sala</span>
   </>
   return <section className="zona-oscura relative isolate flex h-dvh flex-col gap-2 overflow-hidden bg-cafesito p-2 text-papel sm:gap-3 sm:p-4">
     <FondoSala />
-    <header className="zona-clara flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl bg-papel px-3 py-2 text-texto shadow-papel sm:px-4 sm:py-3">
-      <div className="min-w-0">
-        <h1 ref={tituloSala} tabIndex={-1} className="entrada break-words text-[clamp(1.2rem,1.05rem+0.9vw,1.9rem)]">{nombre}</h1>
-        <p className="text-sm text-texto-suave sm:text-base [@media(max-height:34rem)]:hidden">{esAnfitrion ? 'Eres administrador de esta sala.' : 'Estás en esta sala como participante.'}</p>
-      </div>
-      <div className={`min-w-0 ${chatAbierto ? 'max-lg:hidden' : ''}`}>
-        <h2 className="text-base max-sm:sr-only">{esAnfitrion ? 'Comparte tu sala' : 'ID de la sala'}</h2>
-        <p className="sr-only">{esAnfitrion ? 'Copia el ID para compartirlo con tus compañeros.' : 'Puedes copiar el ID para invitar a otras personas.'}</p>
-        <CopiarIdSala id={sala.id} variante="compacto" />
+    <header className="zona-clara flex min-w-0 flex-nowrap items-center gap-2 rounded-2xl bg-papel px-2 py-1.5 text-texto shadow-papel sm:gap-3 sm:px-3 sm:py-2">
+      <div className={`flex min-w-0 flex-1 items-center gap-2 ${chatAbierto ? 'max-lg:hidden' : ''}`}>
+        <h1 ref={tituloSala} tabIndex={-1} title={`Sala: ${nombre}`} className="entrada flex min-w-0 flex-1 items-center gap-1 truncate text-sm font-extrabold sm:gap-2 sm:text-lg">
+          <span className="shrink-0">Sala:</span><span className="truncate">{nombre}</span>
+        </h1>
+        <CopiarIdSala id={sala.id} variante="barra" />
       </div>
       {audioRemoto.bloqueado && <Button ref={refActivarSonido} variante="secundario" className="px-3 text-sm"
         onClick={audioRemoto.activar}>
-        <Volume2 aria-hidden="true" size={18} />Activar sonido
+        <Volume2 aria-hidden="true" size={18} /><span className="max-sm:sr-only">Activar sonido</span>
       </Button>}
     </header>
     <div className="max-h-[min(26dvh,11rem)] shrink-0 space-y-1 overflow-y-auto [&:not(:has(>:not(.sr-only):not(:empty)))]:contents">
@@ -135,7 +132,6 @@ function SalaAbierta({ id }: { id: string | undefined }) {
           <div className={hayPresentaciones ? 'min-h-0 min-w-0' : 'h-full min-h-0 min-w-0'}>
             <ListaParticipantes presentando={hayPresentaciones} participantes={participantes} estado={conexion} miNombre={perfil?.username} miAvatar={perfil?.avatar} compacto={chatAbierto}
               av={{ vista: av.vista, flujoLocal: av.flujoLocal, silenciado: av.silenciado, medios: av.medios, capturando: av.capturando, registrarBloqueo: audioRemoto.registrar }}
-              idSala={sala.id}
               acciones={av.vista.fase === 'activo' ? <SilenciarDemas silenciado={av.silenciado} compacto={hayPresentaciones || chatAbierto} enColumna={hayPresentaciones} onAlternar={av.alternarSilencio} /> : undefined} />
           </div>
         </div>
@@ -149,6 +145,18 @@ function SalaAbierta({ id }: { id: string | undefined }) {
         <ControlPantalla pantalla={av.pantalla} bloqueo={bloqueoPantalla} iniciar={av.iniciarPantalla} detener={av.detenerPantalla} botonRef={botonPantalla} />
       </ControlesAv>
       <ControlChat abierto={chatAbierto} sinLeer={sinLeer} alternar={alternarChat} botonRef={botonChat} />
+      <div className="ml-1 border-l border-borde-tarjeta pl-2 max-[23rem]:pl-1 sm:ml-0 sm:pl-4">
+        <DescripcionControl texto="Sales de la sala y se apagan tu cámara y tu micrófono.">
+          {descripcion => compartiendo
+            ? <Button {...descripcion} ref={botonSalir} variante="peligro" aria-haspopup="dialog"
+              className="size-11! rounded-full! px-0!" onClick={() => setConfirmarSalida(true)}>
+              {contenidoSalir}
+            </Button>
+            : <ButtonLink {...descripcion} ref={enlaceSalir} to="/dashboard" variante="peligro" className="size-11! rounded-full! px-0!">
+              {contenidoSalir}
+            </ButtonLink>}
+        </DescripcionControl>
+      </div>
       {esAnfitrion && <div className="sm:border-l sm:border-borde-tarjeta sm:pl-3">
         <DescripcionControl texto="Cambia el nombre de la sala o elimínala.">
           {descripcion => <details className="relative">
@@ -163,18 +171,6 @@ function SalaAbierta({ id }: { id: string | undefined }) {
           </details>}
         </DescripcionControl>
       </div>}
-      <div className="ml-1 border-l border-borde-tarjeta pl-2 max-[23rem]:pl-1 sm:ml-0 sm:pl-4">
-        <DescripcionControl texto="Sales de la sala y se apagan tu cámara y tu micrófono.">
-          {descripcion => compartiendo
-            ? <Button {...descripcion} ref={botonSalir} variante="peligro" aria-haspopup="dialog"
-              className="rounded-full! max-lg:size-11 max-lg:px-0" onClick={() => setConfirmarSalida(true)}>
-              {contenidoSalir}
-            </Button>
-            : <ButtonLink {...descripcion} ref={enlaceSalir} to="/dashboard" variante="peligro" className="rounded-full! max-lg:size-11 max-lg:px-0">
-              {contenidoSalir}
-            </ButtonLink>}
-        </DescripcionControl>
-      </div>
     </div>
     {confirmarSalida && <DialogoSalirPresentando
       cancelar={() => { setConfirmarSalida(false); requestAnimationFrame(() => (botonSalir.current ?? enlaceSalir.current)?.focus()) }}

@@ -8,8 +8,7 @@ import { DescripcionControl } from './DescripcionControl'
 // US-12: micrófono y cámara son dos opciones separadas y están apagadas al entrar; encenderlas o apagarlas nunca impide ver
 // y oír a los demás. El ícono muestra el estado (tachado = apagado) y el texto la acción. En celular son botones cuadrados de
 // solo ícono (el texto queda para el lector de pantalla) para que la barra de la sala quepa en una sola fila.
-// Las clases «max-sm:» ganan sobre las del Button, que no fusiona las suyas con las que recibe.
-const cuadrado = 'shrink-0 max-lg:size-11 max-lg:px-0'
+const cuadrado = 'size-11 shrink-0 px-0'
 
 export function ControlesAv({ medios, capturando, disponible, onCamara, onMicrofono, bloqueoCamara, children }: {
   medios: Medios; capturando: Record<Dispositivo, boolean>; disponible: boolean; onCamara: () => void; onMicrofono: () => void
@@ -53,7 +52,7 @@ function ControlMedio({ tipo, activo, pendiente, disponible, onAlternar, bloqueo
         className={`${cuadrado} aria-disabled:cursor-not-allowed aria-disabled:border-deshabilitado aria-disabled:bg-deshabilitado aria-disabled:text-texto-suave aria-disabled:translate-y-0 aria-disabled:scale-100 ${activo && !bloqueado ? 'bg-hoja-suave! hover:bg-hoja-suave!' : ''}`}
         onClick={() => { if (!bloqueado) onAlternar() }}>
         <Icono aria-hidden="true" size={20} className={pendiente ? 'shrink-0 motion-safe:animate-spin' : 'shrink-0'} />
-        <span className="max-lg:sr-only">{pendiente ? 'Pidiendo permiso…' : activo ? texto.encendido : texto.apagado}</span>
+        <span className="sr-only">{pendiente ? 'Pidiendo permiso…' : activo ? texto.encendido : texto.apagado}</span>
         {pendiente && <span className="sr-only">{tipo === 'camara' ? ' Cámara' : ' Micrófono'}</span>}
       </Button>}
     </DescripcionControl>

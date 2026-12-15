@@ -65,6 +65,25 @@ export function MensajeExito({ children }: { children: ReactNode }) {
   )
 }
 
+const DURACION_MENSAJE = 10_000
+
+export function MensajeTemporal({ children }: { children: ReactNode }) {
+  const [visible, setVisible] = useState(true)
+  const [sobreControl, setSobreControl] = useState(false)
+  const [enFoco, setEnFoco] = useState(false)
+  const pausado = sobreControl || enFoco
+  useEffect(() => {
+    if (pausado) return
+    const temporizador = setTimeout(() => setVisible(false), DURACION_MENSAJE)
+    return () => clearTimeout(temporizador)
+  }, [pausado])
+  if (!visible) return null
+  return <div onMouseEnter={() => setSobreControl(true)} onMouseLeave={() => setSobreControl(false)}
+    onFocusCapture={() => setEnFoco(true)} onBlurCapture={evento => {
+      if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) setEnFoco(false)
+    }}>{children}</div>
+}
+
 export function MensajeAviso({ children }: { children: ReactNode }) {
   return (
     <div role="status" className="aparecer flex items-start gap-3 rounded-2xl bg-aviso-fondo p-4 text-aviso">

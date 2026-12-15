@@ -12,9 +12,9 @@ export function ControlChat({ abierto, sinLeer, alternar, botonRef }: {
   return <DescripcionControl texto={abierto ? 'Oculta el chat de la sala.' : 'Abre el chat de la sala.'}>
     {descripcion => <Button {...descripcion} ref={botonRef} variante="secundario" onClick={alternar}
       aria-label={etiqueta} aria-expanded={abierto} aria-controls="panel-chat"
-      className="relative max-lg:size-11 max-lg:px-0 aria-expanded:bg-hoja-suave lg:px-4">
+      className="relative size-11 shrink-0 px-0 aria-expanded:bg-hoja-suave">
       <MessagesSquare aria-hidden="true" size={20} className="shrink-0" />
-      <span className="max-lg:sr-only">Chat</span>
+      <span className="sr-only">Chat</span>
       {pendientes > 0 && <span aria-hidden="true"
         className="absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-primario px-1 text-xs leading-4 text-white lg:static">
         {pendientes > 99 ? '99+' : pendientes}

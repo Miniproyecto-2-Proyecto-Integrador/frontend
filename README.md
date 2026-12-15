@@ -96,8 +96,8 @@ node --test tests/*.test.mjs
 
 El HTML inicial incluye título y descripción generales. El hook existente
 actualiza título, descripción y robots por ruta sin duplicar etiquetas.
-Inicio es indexable; autenticación, rutas privadas, Base técnica y las páginas
-provisionales de Ayuda/Accesibilidad usan noindex. Las rutas desconocidas
+Inicio es indexable; autenticación, rutas privadas, Base técnica, Ayuda y
+Accesibilidad usan noindex. Las rutas desconocidas
 también usan noindex después del renderizado.
 
 `public/robots.txt` permite rastreo y Vite lo copia a `dist/robots.txt`.

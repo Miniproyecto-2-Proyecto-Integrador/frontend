@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Leaf, Plus } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -7,7 +7,6 @@ import { RequierePerfil } from '../components/auth/RequierePerfil'
 import { AvatarUsuario } from '../components/common/AvatarUsuario'
 import { Cargando, EstadoVacio, MensajeAviso, MensajeError, MensajeExito } from '../components/common/Estados'
 import { Button, ButtonLink } from '../components/common/Button'
-import { Tarjeta } from '../components/common/Tarjeta'
 import { CampoFormulario } from '../components/auth/CampoFormulario'
 import { CopiarIdSala } from '../components/common/CopiarIdSala'
 import { DialogoSalaCreada } from '../components/salas/DialogoSalaCreada'
@@ -34,6 +33,7 @@ function MisSalas() {
   const aviso = avisoDeSala(useLocation().state)
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const activador = useRef<HTMLButtonElement | null>(null)
+  const dialogoCreacion = useRef<HTMLDialogElement>(null)
   const [nombre, setNombre] = useState('')
   const [errorNombre, setErrorNombre] = useState('')
   const [errorCreacion, setErrorCreacion] = useState('')
@@ -44,10 +44,17 @@ function MisSalas() {
   const alerta = useRef<HTMLDivElement>(null)
   const ocupado = creando || modificandoCuenta || cerrandoSesion
 
+  useEffect(() => {
+    const dialogo = dialogoCreacion.current
+    if (!mostrarFormulario || !dialogo) return
+    dialogo.showModal()
+    requestAnimationFrame(() => formulario.current?.querySelector<HTMLInputElement>('#nombre-sala')?.focus())
+    return () => dialogo.close()
+  }, [mostrarFormulario])
+
   function abrirFormulario(boton: HTMLButtonElement) {
     activador.current = boton
     setMostrarFormulario(true)
-    requestAnimationFrame(() => formulario.current?.querySelector<HTMLInputElement>('#nombre-sala')?.focus())
   }
 
   function cancelarCreacion() {
@@ -106,8 +113,6 @@ function MisSalas() {
       ? <MensajeExito>La sala «{aviso.nombre}» se eliminó correctamente.</MensajeExito>
       : <MensajeAviso>El anfitrión eliminó la sala «{aviso.nombre}». Volviste al panel.</MensajeAviso>}</div>}
 
-    <div className="mt-8"><UnirseASala deshabilitado={modificandoCuenta || cerrandoSesion} /></div>
-
     <div className="mt-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2>Mis salas</h2>
@@ -117,20 +122,22 @@ function MisSalas() {
           <Plus aria-hidden="true" size={20} /> Crear sala
         </Button>}
       </div>
-      {mostrarFormulario && <Tarjeta className="mt-5 max-w-2xl">
-      <h3 id="crear-sala-titulo" className="text-xl font-bold">Crear sala</h3>
-      <form id="crear-sala-formulario" aria-labelledby="crear-sala-titulo" onKeyDown={evento => { if (evento.key === 'Escape') { evento.preventDefault(); cancelarCreacion() } }} ref={formulario} className="mt-5 space-y-4" onSubmit={evento => void enviar(evento)} noValidate aria-busy={creando}>
+      {mostrarFormulario && <dialog ref={dialogoCreacion} aria-labelledby="crear-sala-titulo" aria-busy={creando}
+        className="m-auto max-h-[min(90dvh,40rem)] w-[min(92vw,36rem)] overflow-y-auto rounded-3xl border border-borde-tarjeta bg-papel p-5 text-texto shadow-papel backdrop:bg-corteza/55 sm:p-7"
+        onCancel={evento => { evento.preventDefault(); cancelarCreacion() }}>
+      <h2 id="crear-sala-titulo" className="text-2xl font-bold">Crear sala</h2>
+      <form id="crear-sala-formulario" aria-labelledby="crear-sala-titulo" ref={formulario} className="mt-5 space-y-4" onSubmit={evento => void enviar(evento)} noValidate aria-busy={creando}>
         <CampoFormulario id="nombre-sala" etiqueta="Nombre de la sala" value={nombre}
           onChange={evento => { setNombre(evento.target.value); setErrorNombre('') }}
           error={errorNombre} ayuda="Entre 1 y 80 caracteres. Por ejemplo: Repaso de cálculo." required disabled={ocupado} />
         {errorCreacion && <div ref={alerta} tabIndex={-1} role="alert" className="rounded-xl bg-error-fondo p-4 text-error">{errorCreacion}</div>}
         {creando && <Cargando variante="compacto" detalle="Estamos creando tu sala." />}
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={ocupado}>{creando ? 'Creando sala…' : 'Crear sala'}</Button>
-          <Button variante="secundario" disabled={ocupado} onClick={cancelarCreacion}>Cancelar</Button>
+        <div className="flex flex-col-reverse gap-3 sm:flex-row">
+          <Button type="submit" disabled={ocupado} className="w-full sm:w-auto">{creando ? 'Creando sala…' : 'Crear sala'}</Button>
+          <Button variante="secundario" disabled={ocupado} className="w-full sm:w-auto" onClick={cancelarCreacion}>Cancelar</Button>
         </div>
       </form>
-    </Tarjeta>}
+    </dialog>}
       <div className="mt-5">
         {cargando ? <Cargando detalle="Estamos consultando tus salas." /> : error ? <MensajeError mensaje={error} onReintentar={reintentar} /> : salas.length === 0
           ? <EstadoVacio mensaje="Todavía no tienes salas. Aquí las verás cuando las tengas">
@@ -154,5 +161,6 @@ function MisSalas() {
           </ul>}
       </div>
     </div>
+    <div className="mt-8"><UnirseASala deshabilitado={modificandoCuenta || cerrandoSesion} /></div>
   </section>
 }
