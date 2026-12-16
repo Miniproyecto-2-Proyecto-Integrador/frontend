@@ -24,8 +24,8 @@ export function ControlPantalla({ pantalla, bloqueo, iniciar, detener, botonRef 
   </DescripcionControl>
 }
 
-export function AvisosPantalla({ pantalla, incompatibilidad, reintentar, restaurar, detener, bloqueo }: {
-  pantalla: EstadoPantalla; incompatibilidad?: string; bloqueo?: string; reintentar: () => void; restaurar: () => void; detener: () => void
+export function AvisosPantalla({ pantalla, incompatibilidad, reintentar, restaurar, bloqueo }: {
+  pantalla: EstadoPantalla; incompatibilidad?: string; bloqueo?: string; reintentar: () => void; restaurar: () => void
 }) {
   return <>
     {incompatibilidad && <MensajeAviso>{incompatibilidad}</MensajeAviso>}
@@ -44,12 +44,5 @@ export function AvisosPantalla({ pantalla, incompatibilidad, reintentar, restaur
           : <Button variante="secundario" className="mt-2" disabled={!!bloqueo} onClick={reintentar}>Reintentar</Button>}
       </div>
     </div></MensajeTemporal>}
-    {pantalla.fase === 'activa' && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-hoja-suave px-3 py-1.5 text-bosque">
-      <div>
-        <h2 className="text-lg">Estás presentando</h2>
-        <p className="text-sm">Todos en la sala ven tu pantalla. Tu pantalla reemplaza tu cámara mientras presentas.</p>
-      </div>
-      <Button onClick={detener}><ScreenShareOff aria-hidden="true" size={20} />Dejar de compartir</Button>
-    </div>}
   </>
 }
