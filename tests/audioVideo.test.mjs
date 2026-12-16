@@ -191,20 +191,20 @@ test('destino no disponible o señal inválida marcan el par como fallido sin re
   assert.deepEqual(t.ultima().pares.map(x => x.estado), ['fallido', 'negociando'])
   assert.equal(t.socket.de('av:iniciar').length, 1)
 })
-test('un par que conecta, recibe su flujo y falla se refleja en la vista', async () => {
+test('un par conectado que falla inicia recuperación y elimina los pares obsoletos', async () => {
   const t = await conAlta(); const p = t.peers[0]
   const flujo = { addEventListener() {}, removeEventListener() {} }
   p.emitir('connect'); p.emitir('stream', flujo)
   assert.deepEqual([t.ultima().pares[0].estado, t.ultima().pares[0].flujo], ['conectado', flujo])
   p.emitir('error', new Error('ICE failed'))
-  assert.deepEqual([t.ultima().pares[0].estado, t.ultima().pares[0].flujo], ['fallido', null])
+  assert.equal(t.ultima().fase, 'conectando'); assert.equal(t.ultima().pares.length, 0); assert.equal(t.socket.de('av:detener').length, 1); t.ctrl.destruir()
 })
-test('un par que no conecta a tiempo queda como fallido', async () => {
+test('un par que agota su plazo reconstruye una sola vez', async () => {
   const t = iniciar({ esperaNegociacionMs: 10 })
   t.ctrl.alSalaConfirmada(); t.ctrl.unirse(null, medios)
   t.socket.de('av:iniciar')[0].ack(ok({ conexionAvId: YO, estado: snap({ pares: [par(PAR1, OTRO, YO)] }), ice }))
   await espera(40)
-  assert.equal(t.ultima().pares[0].estado, 'fallido')
+  assert.equal(t.socket.de('av:iniciar').length, 2); assert.equal(t.peers[0].destruido, true); t.ctrl.destruir()
 })
 test('al perder la conexión se destruyen los pares y no se emite nada; al reconfirmar la sala se pide un alta nueva', async () => {
   const t = await conAlta(); t.peers[0].emitir('signal', { type: 'offer', sdp })
@@ -286,7 +286,7 @@ test('si no se puede crear el peer (navegador sin WebRTC) se informa y se da de 
 test('reemplazarPista cambia la pista en los pares sanos con el flujo de envío, sin emitir nada al servidor', async () => {
   const flujo = { id: 'envio' }
   const t = await conAlta({ pares: [par(PAR1, OTRO, YO), par(PAR2, TERCERO, YO)], flujo })
-  t.peers[1].emitir('error', new Error('x')) // par fallido: se omite
+  t.peers[1].emitir('signal', { type: 'offer', sdp }); t.socket.de('av:senal')[0].ack(fallo('DESTINO_NO_DISPONIBLE')); await espera(1) // par remoto ausente: se omite
   const antes = t.socket.emitidos.length
   assert.equal(t.ctrl.reemplazarPista('vieja', 'nueva'), true)
   assert.deepEqual(t.peers[0].reemplazos, [['vieja', 'nueva', flujo]]); assert.equal(t.peers[1].reemplazos.length, 0)
@@ -393,4 +393,43 @@ test('reconcilia presentando al terminar el alta y conserva el campo al cambiar 
   await Promise.resolve()
   assert.deepEqual(socket.de('av:medios')[1].datos.medios, { ...medios, microfono: 'inactivo', presentando: true })
   socket.de('av:medios')[1].ack(ok({ revision: 3 }))
+})
+
+for (const evento of ['error', 'close']) {
+ test(`recupera ${evento} con identidad nueva, conserva pistas y descarta señales viejas`, async () => {
+  const flujo = { id: 'audio-y-pantalla' }
+  const t = await conAlta({ flujo, pares: [par(PAR1, OTRO, YO), par(PAR2, TERCERO, YO)] })
+  t.peers[0].emitir('connect'); t.peers[1].emitir('connect')
+  t.peers[0].emitir(evento); t.peers[0].emitir('close')
+  await espera(5)
+  assert.equal(t.socket.de('av:detener').length, 1)
+  assert.ok(t.peers.every(p => p.destruido))
+  const nueva = uuid(90), nuevoPar = uuid(91)
+  t.socket.de('av:iniciar')[1].ack(ok({ conexionAvId: nueva, estado: snap({ paraAvId: nueva, pares: [par(nuevoPar, OTRO, nueva)] }), ice }))
+  await espera(1)
+  assert.equal(t.peers[2].opciones.stream, flujo)
+  assert.equal(t.ultima().conexionAvId, nueva)
+  let confirmada = false
+  t.socket.recibir('av:senal', { salaId: SALA, origenAvId: OTRO, destinoAvId: YO, parId: PAR1, secuencia: 1, senal: { type: 'offer', sdp } }, () => { confirmada = true })
+  assert.equal(confirmada, false)
+  t.peers[2].emitir(evento); await espera(5)
+  assert.equal(t.socket.de('av:iniciar').length, 2)
+  assert.equal(t.ultima().fase, 'error')
+  t.ctrl.destruir()
+ })
+}
+test('una renegociación de un par conectado se resuelve con una sesión nueva', async () => {
+ const t = await conAlta(); t.peers[0].emitir('connect')
+ t.peers[0].emitir('signal', { type: 'renegotiate', renegotiate: true })
+ await espera(5)
+ assert.equal(t.socket.de('av:detener').length, 1)
+ assert.equal(t.socket.de('av:iniciar').length, 2)
+ t.ctrl.destruir()
+})
+test('retirar un par por snapshot no dispara una reconstrucción', async () => {
+ const t = await conAlta(); t.peers[0].emitir('connect')
+ t.socket.recibir('av:estado-sala', snap({ revision: 2, pares: [] }))
+ t.peers[0].emitir('close'); await espera(5)
+ assert.equal(t.socket.de('av:iniciar').length, 1)
+ t.ctrl.destruir()
 })

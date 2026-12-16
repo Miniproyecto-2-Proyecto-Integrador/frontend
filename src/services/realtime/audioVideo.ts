@@ -213,6 +213,12 @@ export function crearControladorAv({
     emitir()
   }
 
+  function recuperarPar(entrada: EntradaPar) {
+    if (entrada.cerrado || entrada.estado === 'fallido' || destruido || !deseado) return
+    marcarFallido(entrada)
+    solicitarReconstruccion(M.reconectando)
+  }
+
   // El servidor consume la secuencia al reenviar y no admite una segunda oferta ni renegociación por par: ante un fallo de
   // entrega se destruyen los pares y se reconstruye TODA la sesión (av:detener + av:iniciar), una sola vez por acción de la persona.
   function solicitarReconstruccion(texto: string, c?: CodigoAv) {
@@ -263,8 +269,12 @@ export function crearControladorAv({
   function enviarSenalPar(entrada: EntradaPar, dato: unknown) {
     if (entrada.cerrado || entrada.estado === 'fallido') return
     const senal = normalizarSenalSaliente(dato)
-    if (!senal) return // renegociación o solicitud de transceptor: el contrato actual no las admite
-    if (senal.type === 'offer') { if (!entrada.iniciador || entrada.ofertaEnviada) return; entrada.ofertaEnviada = true }
+    if (!senal) {
+      const solicitud = dato as { renegotiate?: boolean; transceiverRequest?: unknown } | null
+      if (entrada.estado === 'conectado' && (solicitud?.renegotiate || solicitud?.transceiverRequest)) recuperarPar(entrada)
+      return
+    }
+    if (senal.type === 'offer') { if (!entrada.iniciador) return; if (entrada.ofertaEnviada) { if (entrada.estado === 'conectado') recuperarPar(entrada); return }; entrada.ofertaEnviada = true }
     if (senal.type === 'answer') { if (entrada.iniciador || entrada.respuestaEnviada) return; entrada.respuestaEnviada = true }
     salida.push({ entrada, senal, gen: generacion })
     bombear()
@@ -274,7 +284,7 @@ export function crearControladorAv({
     if (entrada.cerrado || entrada.estado === 'fallido') return
     if (dato.origenAvId !== entrada.remotoAvId || dato.destinoAvId !== conexionAvId || dato.secuencia <= entrada.ultimaEntrante) return
     entrada.ultimaEntrante = dato.secuencia
-    try { entrada.peer.signal(dato.senal) } catch { marcarFallido(entrada) }
+    try { entrada.peer.signal(dato.senal) } catch { recuperarPar(entrada) }
   }
 
   function crearPar(par: ParAv) {
@@ -292,7 +302,7 @@ export function crearControladorAv({
     const entrada: EntradaPar = {
       parId: par.parId, remotoAvId: par.remotoAvId, iniciador: par.iniciadorAvId === conexionAvId, peer, estado: 'negociando', flujo: null,
       secuencia: 0, ultimaEntrante: 0, ofertaEnviada: false, respuestaEnviada: false, cerrado: false,
-      temporizador: setTimeout(() => { if (entrada.estado === 'negociando') marcarFallido(entrada) }, esperaNegociacionMs),
+      temporizador: setTimeout(() => { if (entrada.estado === 'negociando') recuperarPar(entrada) }, esperaNegociacionMs),
     }
     pares.set(par.parId, entrada)
     peer.on('signal', (dato: unknown) => enviarSenalPar(entrada, dato))
@@ -311,8 +321,8 @@ export function crearControladorAv({
       entrada.limpiar = () => { flujo.removeEventListener('addtrack', cambio); flujo.removeEventListener('removetrack', cambio) }
       emitir()
     })
-    peer.on('error', () => marcarFallido(entrada))
-    peer.on('close', () => marcarFallido(entrada))
+    peer.on('error', () => recuperarPar(entrada))
+    peer.on('close', () => recuperarPar(entrada))
     // Señales que llegaron antes de que existiera el par: primero el SDP y después los candidatos.
     const pendientes = colas.get(par.parId)
     colas.delete(par.parId)
