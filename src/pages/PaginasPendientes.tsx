@@ -73,5 +73,51 @@ export function Ayuda() {
   </section>
 }
 export function Accesibilidad() {
-  return <PaginaPendiente titulo="Declaración de accesibilidad" />
+  return (
+    <article className="mx-auto max-w-4xl px-4 py-10 sm:py-14">
+      <header className="max-w-3xl">
+        <h1 className="entrada">Declaración de accesibilidad</h1>
+        <p className="mt-3 text-lg text-texto-suave">
+          En TertuliApp queremos que todas las personas puedan estudiar y conversar en grupo,
+          incluidas las personas que usan teclado o tecnologías de asistencia.
+        </p>
+      </header>
+
+      <div className="mt-8 space-y-8">
+        <section aria-labelledby="estandar-accesibilidad">
+          <h2 id="estandar-accesibilidad" className="text-2xl font-bold">Estándar y estado</h2>
+          <p className="mt-2 text-texto-suave">
+            Tomamos como referencia las Pautas de Accesibilidad para el Contenido Web (WCAG) 2.2,
+            niveles A y AA, para diseñar una experiencia clara y perceptible para todas las personas.
+          </p>
+        </section>
+
+        <section aria-labelledby="medidas-accesibilidad">
+          <h2 id="medidas-accesibilidad" className="text-2xl font-bold">Medidas de accesibilidad</h2>
+          <p className="mt-2 text-texto-suave">La aplicación incorpora, entre otras, estas medidas:</p>
+          <ul className="mt-3 list-disc space-y-2 pl-6 text-texto-suave">
+            <li>Idioma español declarado y títulos de página que identifican cada sección.</li>
+            <li>Enlace para saltar al contenido principal y navegación mediante teclado.</li>
+            <li>Indicadores visibles de foco para reconocer qué elemento está seleccionado.</li>
+            <li>Etiquetas y nombres accesibles en controles, formularios y elementos de audio y video.</li>
+            <li>Avisos accesibles para algunos cambios de estado, como mensajes y controles de medios.</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="comentarios-accesibilidad">
+          <h2 id="comentarios-accesibilidad" className="text-2xl font-bold">Comentarios y contacto</h2>
+          <p className="mt-2 text-texto-suave">
+            Si encuentras una barrera o necesitas ayuda para usar TertuliApp, cuéntanos qué
+            pantalla estabas usando y qué pasó. Puedes escribirnos a cualquiera de estos correos:
+          </p>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            <li><a className="break-all font-bold text-bosque underline underline-offset-4 hover:text-primario" href="mailto:Manuela.moncada@correounivalle.edu.co">Manuela.moncada@correounivalle.edu.co</a></li>
+            <li><a className="break-all font-bold text-bosque underline underline-offset-4 hover:text-primario" href="mailto:valeria.zamudio@correounivalle.edu.co">valeria.zamudio@correounivalle.edu.co</a></li>
+            <li><a className="break-all font-bold text-bosque underline underline-offset-4 hover:text-primario" href="mailto:samuel.banguero@correounivalle.edu.co">samuel.banguero@correounivalle.edu.co</a></li>
+            <li><a className="break-all font-bold text-bosque underline underline-offset-4 hover:text-primario" href="mailto:juan.rodriguez.lozano@correounivalle.edu.co">juan.rodriguez.lozano@correounivalle.edu.co</a></li>
+          </ul>
+        </section>
+      </div>
+    </article>
+  )
 }

@@ -227,7 +227,14 @@ export function crearGestorMedios({ controlador, envio, marcador, alCambiar, cap
       const generacion = generacionCaptura
       poner({ aviso: '', anuncio: '', capturando: { ...estado.capturando, [tipo]: true } })
       try {
-        if (reales[tipo]) { apagar(tipo, 'inactivo'); poner({ anuncio: ANUNCIO[tipo].apagado }) } else await encender(tipo, generacion)
+        if (tipo === 'microfono' && reales.microfono) {
+          // Conserva la captura autorizada y silencia la pista en WebRTC. Así no se cierra
+          // el dispositivo ni se sustituye la pista de audio remota en cada alternancia.
+          const activo = reales.microfono.enabled === false
+          reales.microfono.enabled = activo
+          declarar('microfono', activo ? 'activo' : 'inactivo')
+          poner({ anuncio: activo ? ANUNCIO.microfono.encendido : ANUNCIO.microfono.apagado })
+        } else if (reales[tipo]) { apagar(tipo, 'inactivo'); poner({ anuncio: ANUNCIO[tipo].apagado }) } else await encender(tipo, generacion)
       } finally {
         if (!destruido && generacion === generacionCaptura) {
           poner({ capturando: { ...estado.capturando, [tipo]: false } })

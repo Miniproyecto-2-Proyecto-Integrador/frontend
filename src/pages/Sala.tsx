@@ -79,10 +79,6 @@ function SalaAbierta({ id }: { id: string | undefined }) {
     : av.disponible && !av.videoDisponible ? 'No pudimos preparar el emisor de video para compartir pantalla en este navegador.' : undefined
   const bloqueoPantalla = incompatibilidad ?? (!av.disponible ? 'Disponible cuando se conecten el audio y el video.'
     : av.capturando.camara ? 'Espera a que termine la solicitud de cámara.' : undefined)
-  function detenerDesdeAviso() {
-    botonPantalla.current?.focus()
-    av.detenerPantalla()
-  }
   function cerrarPanel() {
     cerrarChat()
     botonChat.current?.focus()
@@ -118,7 +114,7 @@ function SalaAbierta({ id }: { id: string | undefined }) {
     <div className="max-h-[min(26dvh,11rem)] shrink-0 space-y-1 overflow-y-auto [&:not(:has(>:not(.sr-only):not(:empty)))]:contents">
       {conexion === 'sin-conexion' && <MensajeAviso>{mensajeConexion} Si te pierdes un cambio de la sala, recarga la página.</MensajeAviso>}
       <AvisosAv vista={av.vista} aviso={av.aviso} anuncio={av.anuncio} capturando={av.capturando} onReintentar={av.reintentar} onReintentarMedios={av.reintentarMedios} />
-      <AvisosPantalla pantalla={av.pantalla} incompatibilidad={incompatibilidad} detener={detenerDesdeAviso} bloqueo={bloqueoPantalla} restaurar={av.reintentar}
+      <AvisosPantalla pantalla={av.pantalla} incompatibilidad={incompatibilidad} bloqueo={bloqueoPantalla} restaurar={av.reintentar}
         reintentar={() => { if (!bloqueoPantalla) av.iniciarPantalla() }} />
       <AnunciosPresentacion presentaciones={presentaciones} />
     </div>
